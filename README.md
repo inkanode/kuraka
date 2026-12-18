@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="web/static/assets/favicon.svg" width="88" height="88" alt="Kuraka logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-dark.svg">
+    <img src="docs/img/banner-light.svg" alt="Kuraka: self-hosted multi-tenant mail admin panel for Stalwart Mail Server, with Cloudflare DNS and Libredesk helpdesks" width="100%">
+  </picture>
 </p>
-
-<h1 align="center">Kuraka</h1>
 
 <p align="center">
   Self-hosted multi-tenant mail admin panel for <a href="https://stalw.art">Stalwart Mail Server</a>,<br>
@@ -10,16 +11,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/InkaNode/kuraka/releases/latest"><img src="https://img.shields.io/github/v/release/InkaNode/kuraka?color=A5431E" alt="Release"></a>
-  <a href="https://github.com/InkaNode/kuraka/actions/workflows/ci.yml"><img src="https://github.com/InkaNode/kuraka/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-A5431E" alt="License: AGPL-3.0"></a>
+  <a href="https://github.com/InkaNode/kuraka/releases/latest"><img src="https://img.shields.io/github/v/release/InkaNode/kuraka?color=A8441F" alt="Release"></a>
+  <a href="https://github.com/InkaNode/kuraka/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/InkaNode/kuraka/ci.yml?branch=main&amp;label=CI&amp;color=A8441F" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-A8441F" alt="License: AGPL-3.0"></a>
 </p>
 
 > In the Inca empire, the *kuraka* governed his community on behalf of the Inca.
 > Kuraka lets you hand each customer the keys to their own mail domains.
 
 <p align="center">
-  <img src="docs/img/overview.svg" alt="You and your customers use Kuraka, which runs mail on Stalwart, DNS on Cloudflare and helpdesks on Libredesk" width="100%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/img/overview-mobile.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/overview-dark.svg">
+    <img src="docs/img/overview-light.svg" alt="You and your customers use Kuraka, which runs mail on Stalwart, DNS on Cloudflare and helpdesks on Libredesk" width="100%">
+  </picture>
 </p>
 
 ## What it does
@@ -34,7 +39,11 @@
 ## How it works
 
 <p align="center">
-  <img src="docs/img/architecture.svg" alt="Caddy serves Kuraka, Stalwart and Libredesk on one server; each Kuraka release builds the Stalwart web interface and Libredesk from upstream plus small patches" width="100%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/img/architecture-mobile.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
+    <img src="docs/img/architecture-light.svg" alt="Caddy serves Kuraka, Stalwart and Libredesk on one server; each Kuraka release builds the Stalwart web interface and Libredesk from upstream plus small patches" width="100%">
+  </picture>
 </p>
 
 Kuraka is one Go binary with an embedded SQLite database, running next to Stalwart, Caddy and the Libredesk helpdesks on one server with Docker Compose.
