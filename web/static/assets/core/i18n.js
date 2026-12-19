@@ -18,6 +18,7 @@ export function setLang(next) {
   document.documentElement.lang = lang;
   window.dispatchEvent(new Event('langchange'));
 }
+export function hasMessage(key) { return messages[lang][key] !== undefined; }
 export function t(key, vars = {}) {
   if (key === 'brand' && brand) return brand;
   const value = messages[lang][key];

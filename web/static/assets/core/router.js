@@ -50,7 +50,7 @@ async function render() {
       await initialSession;
     }
     if (version !== generation) return;
-    if (!matched) { navigate(getMe() ? '/domains' : '/login'); return; }
+    if (!matched) { navigate(getMe() ? '/home' : '/login'); return; }
     if ((entry.auth || entry.superadmin) && !getMe()) { navigate('/login'); return; }
     const ctx = { params: matched.params, query: new URLSearchParams(location.hash.split('?').slice(1).join('?')), me: getMe() };
     const content = entry.superadmin && !isSuperadmin()

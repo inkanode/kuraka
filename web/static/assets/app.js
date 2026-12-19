@@ -1,8 +1,10 @@
 import './i18n/core.js';
+import './core/theme.js';
 import { route, start } from './core/router.js';
 import { loadBranding } from './core/branding.js';
 import { loginView } from './views/login.js';
 import { setupView } from './views/setup.js';
+import { homeView } from './views/home.js';
 import { domainsView } from './views/domains.js';
 import { domainView } from './views/domain.js';
 import { onboardView } from './views/onboard.js';
@@ -20,6 +22,8 @@ import { systemView } from './views/system.js';
 
 route('/login', loginView, { auth: false, layout: false });
 route('/setup', setupView, { auth: false, layout: false });
+route('/', homeView);
+route('/home', homeView);
 route('/domains', domainsView);
 route('/domains/:id', domainView);
 route('/onboard', onboardView, { superadmin: true });
