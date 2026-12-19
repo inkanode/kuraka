@@ -3,7 +3,7 @@ import { h, mount } from '../core/h.js';
 import { t } from '../core/i18n.js';
 import { api, errorMessage } from '../core/api.js';
 import { icon } from '../core/icons.js';
-import { button, field, textInput, select, checkbox, card, pageHeader, table, badge, chip, copyButton, spinner, errorBox, emptyState, tabs, modal, confirmDialog, secretOnce, toast, formError } from '../core/ui.js';
+import { button, field, textInput, select, checkbox, card, pageHeader, table, badge, chip, copyButton, tooltip, spinner, errorBox, emptyState, tabs, modal, confirmDialog, secretOnce, toast, formError } from '../core/ui.js';
 import { splitNames } from './domains.js';
 import { dnsAutomation } from './domain-dns.js';
 import { helpdeskBadges, helpdeskDialog } from './domain-helpdesk.js';
@@ -91,7 +91,7 @@ export async function domainView(ctx) {
       return;
     }
     const links = helpdeskBadges(view, rows, mine);
-    mount(panel, toolbar, notice, table({ rows, columns: [
+    mount(panel, toolbar, notice, table({ rows, filter: true, columns: [
       { label: t('mailbox.col.address'), render: m => h('div', { class: 'row gap-1' }, h('span', { class: 'mono' }, m.email), links.slot(m)) },
       { label: t('mailbox.col.name'), render: m => m.display_name || h('span', { class: 'muted' }, '—') },
       { label: t('mailbox.col.type'), render: m => badge(t(`mailbox.kind.${m.kind}`), m.kind === 'shared' ? 'warn' : 'neutral') },
@@ -327,9 +327,9 @@ export async function domainView(ctx) {
     mount(panel,
       h('div', { class: 'row gap-2' }, h('p', { class: 'grow' }, t('dns.intro')), copyAll),
       automation.node,
-      zones.map(zone => card(h('div', { class: 'stack gap-2' },
+      zones.map(zone => h('section', { class: 'stack gap-2' },
         h('h2', { class: 'row gap-1' }, h('span', { class: 'mono' }, zone.name), badge(t(zone.primary ? 'dns.primary' : 'dns.alias'), zone.primary ? 'ok' : 'neutral')),
-        recordsTable(zone.records, automation.slot)))),
+        recordsTable(zone.records, automation.slot))),
       automation.custom,
       card(h('div', { class: 'stack gap-2' }, h('h2', {}, t('dns.dkim')), h('p', { class: 'muted' }, t('dns.dkim.intro')),
         table({ rows: domain.dkim || [], empty: emptyState({ icon: 'key', title: t('dns.dkim.empty') }), columns: [
@@ -392,7 +392,7 @@ function recordsTable(records, statusSlot) {
     statusSlot ? { label: t('dns.status'), render: r => statusSlot(r) } : null,
     { label: t('dns.type'), render: r => badge(r.type) },
     { label: t('dns.name'), render: r => h('span', { class: 'mono' }, r.name) },
-    { label: t('dns.value'), render: r => h('div', { class: 'row gap-1' }, longValue(r.value), copyButton(r.value)) },
+    { label: t('dns.value'), className: 'dns-value', render: r => h('div', { class: 'row gap-1' }, longValue(r.value), copyButton(r.value)) },
     { label: t('dns.priority'), render: r => (r.type === 'MX' || r.type === 'SRV') ? String(r.priority) : h('span', { class: 'muted' }, '—') },
   ].filter(Boolean) });
 }
@@ -402,7 +402,7 @@ function recordsTable(records, statusSlot) {
 function longValue(value) {
   if (value.length <= LONG_VALUE) return h('span', { class: 'mono' }, value);
   return h('details', { class: 'grow' },
-    h('summary', { class: 'mono', title: value }, `${value.slice(0, LONG_VALUE)}…`, h('span', { class: 'sr-only' }, t('dns.value.expand'))),
+    tooltip(h('summary', { class: 'mono' }, `${value.slice(0, LONG_VALUE)}…`, h('span', { class: 'sr-only' }, t('dns.value.expand'))), value),
     h('textarea', { class: 'mono', readonly: true, rows: 4, 'aria-label': t('dns.value.full'), spellcheck: 'false' }, value));
 }
 
@@ -410,7 +410,7 @@ function stageBadge(stage = '') {
   const s = stage.toLowerCase();
   const kind = s === 'active' ? 'ok' : s === 'pending' || s === 'staged' ? 'warn' : s === 'revoked' || s === 'error' ? 'danger' : 'neutral';
   const known = ['active', 'pending', 'staged', 'retiring', 'retired', 'revoked'].includes(s);
-  return badge(known ? t(`dns.stage.${s}`) : stage || '—', kind);
+  return badge(known ? t(`dns.stage.${s}`) : stage || '—', kind, kind === 'neutral' ? 'circle-pause' : undefined);
 }
 
 // BIND presentation: absolute names, TXT split into <=255-byte quoted strings.

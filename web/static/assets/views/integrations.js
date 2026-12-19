@@ -2,7 +2,7 @@ import '../i18n/integrations.js';
 import { h, mount } from '../core/h.js';
 import { api, ApiError, errorMessage } from '../core/api.js';
 import { t, formatDate } from '../core/i18n.js';
-import { button, card, checkbox, field, textInput, select, pageHeader, table, emptyState, modal, confirmDialog, formError, submitForm, badge, errorBox, toast, secretOnce } from '../core/ui.js';
+import { button, checkbox, field, textInput, select, pageHeader, table, emptyState, modal, confirmDialog, formError, submitForm, badge, errorBox, toast, secretOnce } from '../core/ui.js';
 import { rizamoError } from './domain-social.js';
 
 // rizamoCard stores the superadmin's Rizamo API key; the key is never read back.
@@ -37,7 +37,7 @@ function rizamoCard(initial) {
     const { configured, webhook } = state;
     if (configured) drawTenants(); else mount(tenantsBox);
     mount(status,
-      badge(t(configured ? 'integrations.rizamo.configured' : 'integrations.rizamo.notConfigured'), configured ? 'ok' : 'neutral'),
+      badge(t(configured ? 'integrations.rizamo.configured' : 'integrations.rizamo.notConfigured'), configured ? 'ok' : 'neutral', configured ? undefined : 'circle-help'),
       configured ? badge(t(webhook.registered ? 'integrations.rizamo.webhookOn' : 'integrations.rizamo.webhookOff'), webhook.registered ? 'ok' : 'warn') : null);
     const key = h('input', { type: 'password', class: 'mono', required: !configured, maxlength: 2048, autocomplete: 'new-password', spellcheck: 'false' });
     const form = h('form', { class: 'stack gap-2' },
@@ -74,7 +74,7 @@ function rizamoCard(initial) {
   }
 
   draw(initial);
-  return card(h('div', { class: 'stack gap-2' }, heading, h('p', { class: 'muted' }, t('integrations.rizamo.intro')), status, body, tenantsBox));
+  return h('section', { class: 'stack gap-2' }, heading, h('p', { class: 'muted' }, t('integrations.rizamo.intro')), status, body, tenantsBox);
 }
 
 export async function integrationsView(ctx) {
@@ -129,7 +129,8 @@ export async function integrationsView(ctx) {
         { label: t(isDNS ? 'integrations.scope' : 'integrations.tenant'), render: row => row.tenant_id == null ? t('integrations.global') : tenantName(row.tenant_id) },
         isDNS ? { label: t('integrations.created'), render: row => formatDate(row.created_at) }
           : { label: t('integrations.url'), render: helpdeskURL },
-        ...(!isDNS ? [{ label: t('integrations.status'), render: row => t(`integrations.${row.status}`) }] : []),
+        ...(!isDNS ? [{ label: t('integrations.status'), render: row => row.status === 'ready'
+          ? badge(t('integrations.ready'), 'ok') : badge(t('integrations.pending'), 'neutral', 'clock') }] : []),
         { label: t('integrations.actions'), render: row => h('div', { class: 'row gap-1' },
           !isDNS && row.status === 'pending' ? button({ label: t('integrations.activate'), disabled: activating.has(row.id), onClick: () => activate(row) }) : null,
           admin && !isDNS && row.status === 'ready' ? button({ label: t('integrations.account'), onClick: () => createAccount(row) }) : null,
@@ -316,14 +317,14 @@ export async function integrationsView(ctx) {
 
   render();
   mount(root, pageHeader(t('nav.integrations')),
-    card(h('div', { class: 'stack gap-2' },
+    h('section', { class: 'stack gap-2' },
       h('div', { class: 'row gap-2' }, h('h2', { class: 'grow' }, t('integrations.dns')),
         button({ label: t('integrations.connectDNS'), icon: 'plus', variant: 'primary', onClick: () => connect('dns') })),
-      h('p', { class: 'muted' }, t('integrations.dnsHelp')), dnsBody)),
-    card(h('div', { class: 'stack gap-2' },
+      h('p', { class: 'muted' }, t('integrations.dnsHelp')), dnsBody),
+    h('section', { class: 'stack gap-2' },
       h('div', { class: 'row gap-2' }, h('h2', { class: 'grow' }, t('integrations.helpdesk')),
         button({ label: t('integrations.connectHelpdesk'), icon: 'plus', variant: 'primary', onClick: () => connect('helpdesks') })),
-      h('p', { class: 'muted' }, t('integrations.helpdeskHelp')), helpdeskBody, admin ? bundleForm() : null)),
+      h('p', { class: 'muted' }, t('integrations.helpdeskHelp')), helpdeskBody, admin ? bundleForm() : null),
     admin ? rizamoCard(rizamo) : null);
   rows.helpdesks.filter(row => row.status === 'pending').forEach(row => activate(row, true));
   return root;

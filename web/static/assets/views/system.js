@@ -2,11 +2,12 @@ import '../i18n/system.js';
 import { h, mount } from '../core/h.js';
 import { api, errorMessage } from '../core/api.js';
 import { t, formatDate, getLang } from '../core/i18n.js';
-import { button, card, pageHeader, table, badge, checkbox, errorBox, confirmDialog, toast, infoTip } from '../core/ui.js';
+import { button, pageHeader, table, badge, checkbox, errorBox, confirmDialog, toast, infoTip } from '../core/ui.js';
 
 const UPDATE_POLL_MS = 10000;
 const IDLE_POLL_MS = 30000;
-const UPDATE_BADGE = { current: 'ok', available: 'warn', waiting: 'warn', updating: 'neutral', error: 'danger', unknown: 'neutral' };
+const UPDATE_BADGE = { current: 'ok', available: 'warn', waiting: 'info', updating: 'neutral', error: 'danger', unknown: 'neutral' };
+const UPDATE_ICON = { available: 'arrow-up-circle', waiting: 'hourglass', updating: 'loader-circle', unknown: 'circle-help' };
 
 export async function systemView() {
   let updatesError = null;
@@ -35,7 +36,7 @@ export async function systemView() {
       { label: t('system.updates.status'), render: row => h('div', { class: 'stack gap-1' },
         h('div', { class: 'row gap-1' },
           badge(t(row.state === 'available' && !(row.settings_required && row.kind === 'patches') && ['version', 'commits', 'patches'].includes(row.kind)
-            ? `system.updates.available.${row.kind}` : `system.updates.state.${row.state}`, { latest: row.latest }), UPDATE_BADGE[row.state] || 'neutral'),
+            ? `system.updates.available.${row.kind}` : `system.updates.state.${row.state}`, { latest: row.latest }), UPDATE_BADGE[row.state] || 'neutral', UPDATE_ICON[row.state]),
           row.state === 'waiting' ? infoTip(t('system.updates.waiting', { latest: row.latest, supported: row.supported })) : null),
         row.settings_required ? h('span', { class: 'muted' }, t('system.updates.settingsRequired')) : null,
         row.state !== 'waiting' && row.message ? h('span', { class: 'muted' }, row.message) : null) },
@@ -63,7 +64,7 @@ export async function systemView() {
             patch.skipped ? h('span', { class: 'help' }, getLang() === 'en' ? patch.missing_en : patch.missing_es) : null))))));
   }
 
-  const section = (title, ...body) => card(h('div', { class: 'stack gap-2' }, h('h2', {}, title), ...body));
+  const section = (title, ...body) => h('section', { class: 'stack gap-2' }, h('h2', {}, title), body);
   function renderUpdates() {
     if (!updates) {
       mount(updatesBody, updatesError ? errorBox(updatesError) : null,
@@ -176,6 +177,6 @@ export async function systemView() {
   }
 
   renderUpdates(); schedulePoll();
-  mount(root, pageHeader(t('nav.system'), button({ label: t('system.updates.check'), icon: 'refresh', onClick: checkUpdates })), updatesBody);
+  mount(root, pageHeader(t('nav.system'), button({ label: t('system.updates.check'), icon: 'refresh', variant: 'primary', onClick: checkUpdates })), updatesBody);
   return root;
 }

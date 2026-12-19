@@ -147,7 +147,7 @@ export function socialInboxesSection(view, mine, notice) {
     }
     const inboxes = a.inboxes.map(inbox => h('li', { class: 'row gap-1' },
       h('span', { class: 'channel-name row gap-1' }, badge(t(`socialInbox.kind.${inbox.kind}`)), h('span', {}, inbox.name),
-        badge(t(`socialInbox.inbox.${inbox.status}`), INBOX_KIND[inbox.status])),
+        badge(t(`socialInbox.inbox.${inbox.status}`), INBOX_KIND[inbox.status], inbox.status === 'disabled' ? 'circle-pause' : undefined)),
       inbox.status === 'active'
         ? button({ label: t('socialInbox.rename'), icon: 'edit', variant: 'ghost', ariaLabel: `${t('socialInbox.rename')}: ${inbox.name}`, onClick: () => rename(inbox) })
         : null,
@@ -160,7 +160,7 @@ export function socialInboxesSection(view, mine, notice) {
       h('div', { class: 'row gap-1' },
         h('span', { class: 'channel-name row gap-1' }, badge(networkName(a.network)), h('strong', {}, accountName(a)),
           a.username && a.username !== accountName(a) ? h('span', { class: 'muted' }, a.username) : null,
-          STATUS_KIND[a.status] ? badge(t(`social.status.${a.status}`), STATUS_KIND[a.status]) : null),
+          STATUS_KIND[a.status] ? badge(t(`social.status.${a.status}`), STATUS_KIND[a.status], a.status === 'unknown' ? 'circle-help' : undefined) : null),
         again),
       notes.map(note => h('span', { class: 'help' }, note)),
       inboxes.length ? h('ul', { class: 'channel-list stack gap-1' }, inboxes) : null,

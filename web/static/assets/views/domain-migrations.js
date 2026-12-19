@@ -82,7 +82,7 @@ export async function showMigrations(view, mine) {
       { label: t('migration.col.source'), render: j => h('div', { class: 'stack gap-0' },
         h('span', { class: 'mono' }, j.source_user),
         h('span', { class: 'muted' }, t('migration.source.detail', { host: j.source_host, port: j.source_port, tls: t(`migration.tls.${j.source_tls}`) }))) },
-      { label: t('migration.col.status'), render: j => badge(Object.hasOwn(STATUS_KIND, j.status) ? t(`migration.status.${j.status}`) : String(j.status), STATUS_KIND[j.status] || 'neutral') },
+      { label: t('migration.col.status'), render: j => badge(Object.hasOwn(STATUS_KIND, j.status) ? t(`migration.status.${j.status}`) : String(j.status), STATUS_KIND[j.status] || 'neutral', { queued: 'clock', running: 'loader-circle', done: 'circle-check', failed: 'circle-x', cancelled: 'ban' }[j.status] || 'circle-help') },
       { label: t('migration.col.progress'), render: j => progressCell(j, emailOf(j)) },
       { label: t('migration.col.started'), render: j => j.started_at ? formatDate(j.started_at) : dash() },
       { label: t('migration.col.finished'), render: j => j.finished_at ? formatDate(j.finished_at) : dash() },

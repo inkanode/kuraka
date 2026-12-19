@@ -1,7 +1,7 @@
 import { h, mount } from '../core/h.js';
 import { t, formatDate } from '../core/i18n.js';
 import { api, errorMessage } from '../core/api.js';
-import { button, field, textInput, select, badge, spinner, errorBox, modal, confirmDialog, toast, formError, submitForm } from '../core/ui.js';
+import { button, tooltip, field, textInput, select, badge, spinner, errorBox, modal, confirmDialog, toast, formError, submitForm } from '../core/ui.js';
 
 const CONCURRENCY = 4;
 const linkPath = (view, id) => `${view.base}/mailboxes/${encodeURIComponent(id)}/helpdesk`;
@@ -49,7 +49,10 @@ export function showChannelSettings(view, helpdesks, select, problem) {
 
 function fill(el, links) {
   mount(el, links?.length ? badge(t('helpdesk.badge'), 'ok') : null);
-  if (links?.length) el.firstChild.setAttribute('title', t('helpdesk.badge.title', { n: links.length }));
+  if (links?.length) {
+    el.firstChild.tabIndex = 0;
+    tooltip(el.firstChild, t('helpdesk.badge.title', { n: links.length }));
+  }
 }
 
 // Row badges load lazily with a small concurrency limit and stop once the

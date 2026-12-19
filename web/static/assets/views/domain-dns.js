@@ -2,7 +2,7 @@ import { h, mount } from '../core/h.js';
 import { t } from '../core/i18n.js';
 import { api } from '../core/api.js';
 import { icon } from '../core/icons.js';
-import { button, field, textInput, select, checkbox, card, badge, errorBox, modal, toast, formError, submitForm, confirmDialog, table, emptyState } from '../core/ui.js';
+import { button, field, textInput, select, checkbox, card, badge, errorBox, modal, toast, formError, submitForm, confirmDialog, table, emptyState, tooltip } from '../core/ui.js';
 
 // Built from parts so the web check never sees a literal URL scheme.
 const HTTPS = 'https:';
@@ -47,21 +47,22 @@ function valueText(value) {
   const text = String(value ?? '');
   if (text.length <= LONG_VALUE) return h('span', { class: 'mono' }, text);
   return h('details', {},
-    h('summary', { class: 'mono', title: text }, `${text.slice(0, LONG_VALUE)}…`, h('span', { class: 'sr-only' }, t('dns.value.expand'))),
+    tooltip(h('summary', { class: 'mono' }, `${text.slice(0, LONG_VALUE)}…`, h('span', { class: 'sr-only' }, t('dns.value.expand'))), text),
     h('textarea', { class: 'mono', readonly: true, rows: 3, 'aria-label': t('dns.value.full'), spellcheck: 'false' }, text));
 }
 
 function statusNode(entry) {
   const known = Object.hasOwn(STATUS_KIND, entry.status);
-  const tag = badge(known ? t(`dns.status.${entry.status}`) : String(entry.status), known ? STATUS_KIND[entry.status] : 'neutral');
+  const tag = badge(known ? t(`dns.status.${entry.status}`) : String(entry.status), known ? STATUS_KIND[entry.status] : 'neutral', known ? undefined : 'circle-help');
   const found = entry.found || [];
   if (entry.status === 'ok') return tag;
   if (!found.length) {
-    tag.setAttribute('title', t('dns.check.found.none'));
+    tag.tabIndex = 0;
+    tooltip(tag, t('dns.check.found.none'));
     return h('span', {}, tag, h('span', { class: 'sr-only' }, t('dns.check.found.none')));
   }
   return h('details', {},
-    h('summary', { title: found.join('\n') }, tag, h('span', { class: 'sr-only' }, t('dns.check.found.expand'))),
+    tooltip(h('summary', {}, tag, h('span', { class: 'sr-only' }, t('dns.check.found.expand'))), found.join('\n')),
     h('div', { class: 'stack gap-1' }, h('span', { class: 'muted' }, t('dns.check.found')),
       h('ul', { class: 'stack gap-0' }, found.map(value => h('li', {}, valueText(value))))));
 }

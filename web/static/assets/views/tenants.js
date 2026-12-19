@@ -18,7 +18,7 @@ export async function tenantsView() {
   const userCounts = counts(users);
   const content = h('div');
   function render() {
-    mount(content, table({ rows: tenants, columns: [
+    mount(content, table({ rows: tenants, filter: true, columns: [
       { label: t('admin.name'), render: row => row.name },
       { label: t('tenants.domains'), render: row => domainCounts.get(row.id) || 0 },
       { label: t('tenants.users'), render: row => userCounts.get(row.id) || 0 },

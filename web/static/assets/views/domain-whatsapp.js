@@ -7,6 +7,7 @@ import { publicURL } from './domain-livechat.js';
 
 const PAIRING_POLL_MS = 2000;
 const STATUS_KIND = { connected: 'ok', connecting: 'warn', pairing: 'warn', logged_out: 'danger' };
+const STATUS_ICON = { connected: 'circle-check', connecting: 'loader-circle', pairing: 'clock', logged_out: 'log-out' };
 
 const whatsAppPath = (view, id) => `${view.base}/whatsapp${id == null ? '' : `/${encodeURIComponent(id)}`}`;
 
@@ -287,7 +288,7 @@ export function whatsAppSection(view, mine, notice) {
     channels.sort((a, b) => a.name.localeCompare(b.name));
     mount(list, h('ul', { class: 'channel-list stack gap-1' }, channels.map(ch => h('li', { class: 'row gap-1' },
       h('span', { class: 'channel-name row gap-1' }, h('span', {}, ch.name),
-        STATUS_KIND[ch.status] ? badge(t(`whatsapp.status.${ch.status}`), STATUS_KIND[ch.status]) : null),
+        STATUS_KIND[ch.status] ? badge(t(`whatsapp.status.${ch.status}`), STATUS_KIND[ch.status], STATUS_ICON[ch.status]) : null),
       actions(ch),
       button({ icon: 'trash', variant: 'ghost', ariaLabel: t('whatsapp.delete.title', { name: ch.name }), onClick: () => remove(ch) })))));
   }).catch(err => { if (mine === view.current()) mount(list, errorBox(err)); });

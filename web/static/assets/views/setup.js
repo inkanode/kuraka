@@ -2,7 +2,8 @@ import { h } from '../core/h.js';
 import { t, getLang, setLang } from '../core/i18n.js';
 import { api } from '../core/api.js';
 import { navigate } from '../core/router.js';
-import { brandLogo } from '../core/branding.js';
+import { brandLockup, sealSlot } from '../core/branding.js';
+import { themeMenu } from '../core/theme-menu.js';
 import { button, field, textInput, toast, submitForm } from '../core/ui.js';
 
 export async function setupView() {
@@ -24,12 +25,12 @@ export async function setupView() {
     if (password.value === confirm.value) return true;
     confirm.setCustomValidity(t('setup.mismatch')); confirm.reportValidity(); return false;
   } });
-  return h('main', { class: 'auth-page' }, h('section', { class: 'card auth-card' },
-    h('div', { class: 'brand' }, h('img', { src: brandLogo(), alt: '', width: 28, height: 28 }), h('span', {}, t('brand'))),
-    h('h1', {}, t('setup.title')), h('p', { class: 'muted intro' }, t('setup.intro')), form,
-    h('a', { href: '#/login' }, t('setup.login'))),
-    h('div', { class: 'language-switch' }, ['es', 'en'].map(lang => {
+  return h('main', { class: 'auth-page' },
+    h('div', { class: 'auth-top' }, h('div', { class: 'language-switch' }, ['es', 'en'].map(lang => {
       const el = button({ label: t(`lang.short.${lang}`), ariaLabel: t(`lang.${lang}`), onClick: () => setLang(lang) });
       el.setAttribute('aria-pressed', String(getLang() === lang)); el.setAttribute('lang', lang); return el;
-    })), h('footer', { class: 'footer' }, t('footer')));
+    })), themeMenu({ up: false })),
+    h('div', { class: 'auth-body' }, h('section', { class: 'auth-card' }, brandLockup({ size: 40 }),
+      h('h1', {}, t('setup.title')), h('p', { class: 'muted intro' }, t('setup.intro')), form, h('a', { href: '#/login' }, t('setup.login')))),
+    h('div', { class: 'auth-foot' }, sealSlot()));
 }

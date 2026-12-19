@@ -6,7 +6,7 @@ import { api, errorMessage } from '../core/api.js';
 import { isSuperadmin } from '../core/session.js';
 import { navigate } from '../core/router.js';
 import { icon } from '../core/icons.js';
-import { button, field, textInput, select, pageHeader, table, chip, spinner, errorBox, emptyState, modal, confirmDialog, toast, submitForm } from '../core/ui.js';
+import { button, tooltip, field, textInput, select, pageHeader, table, chip, spinner, errorBox, emptyState, modal, confirmDialog, toast, submitForm } from '../core/ui.js';
 
 let seq = 0;
 const uid = prefix => `${prefix}-${++seq}`;
@@ -42,7 +42,7 @@ export async function domainsView() {
         h('a', { class: 'btn btn-ghost', href: `#/domains/${d.id}`, 'aria-label': t('domains.open.label', { name: d.name }) }, icon('chevron-right'), h('span', {}, t('domains.open'))),
         admin ? button({ label: t('domains.unlink'), icon: 'link', variant: 'ghost', ariaLabel: t('domains.unlink.label', { name: d.name }), onClick: () => unlink(d) }) : null) },
     ].filter(Boolean);
-    mount(body, table({ columns, rows: domains }));
+    mount(body, table({ columns, rows: domains, filter: true }));
     fillAliases(domains, aliasCells, root);
   }
 
@@ -75,7 +75,7 @@ function fillAliases(domains, cells, root) {
         const detail = await api('GET', `/domains/${d.id}`);
         mount(cell, detail.aliases?.length ? detail.aliases.map(name => chip(name)) : h('span', { class: 'muted' }, t('domains.aliases.none')));
       } catch (err) {
-        mount(cell, h('span', { class: 'muted', title: err.message }, t('domains.aliases.error')));
+        mount(cell, tooltip(h('span', { class: 'muted', tabindex: 0 }, t('domains.aliases.error')), errorMessage(err)));
       }
     }
   };
@@ -100,7 +100,7 @@ export async function createOrImportDomain(tenantId, name, aliases) {
   return { domain, imported: true };
 }
 
-// One form for every case: a new client can be created inline, and a domain
+// One form for every case: a new tenant can be created inline, and a domain
 // that already exists in Stalwart is imported instead of created.
 function addDomainDialog(tenants) {
   const NEW = 'new';
@@ -121,7 +121,7 @@ function addDomainDialog(tenants) {
     const aliasNames = splitNames(aliases.value);
     if (tenant.value === NEW) {
       const created = await api('POST', '/tenants', { name: tenantName.value.trim() });
-      // Keep the new client selected so a retry after a domain error does not create it twice.
+      // Keep the new tenant selected so a retry after a domain error does not create it twice.
       tenant.append(h('option', { value: String(created.id) }, created.name));
       tenant.value = String(created.id);
       tenants.push(created);

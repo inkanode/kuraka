@@ -11,13 +11,13 @@ export async function usersView() {
   const tenantNames = new Map(tenants.map(tenant => [tenant.id, tenant.name]));
   const content = h('div');
   function render() {
-    mount(content, table({ rows: users, columns: [
+    mount(content, table({ rows: users, filter: true, columns: [
       { label: t('admin.name'), render: row => row.name },
       { label: t('admin.email'), className: 'mono', render: row => row.email },
       { label: t('admin.role'), render: row => badge(t(`admin.role.${row.role}`)) },
       { label: t('admin.tenant'), render: row => row.tenant_id == null ? t('admin.none') : tenantNames.get(row.tenant_id) || String(row.tenant_id) },
       { label: t('admin.status'), render: row => badge(t(row.disabled ? 'admin.disabled' : 'admin.active'), row.disabled ? 'warn' : 'ok') },
-      { label: t('admin.2fa'), render: row => badge(t(row.totp_enabled ? 'admin.enabled' : 'admin.notEnabled'), row.totp_enabled ? 'ok' : 'neutral') },
+      { label: t('admin.2fa'), render: row => badge(t(row.totp_enabled ? 'admin.enabled' : 'admin.notEnabled'), row.totp_enabled ? 'ok' : 'neutral', row.totp_enabled ? 'shield-check' : 'shield-alert') },
       { label: t('users.lastLogin'), render: row => row.last_login_at ? formatDate(row.last_login_at) : t('admin.unavailable') },
       { label: t('admin.actions'), render: row => button({ label: t('edit'), icon: 'edit', ariaLabel: t('users.editLabel', { name: row.name }), onClick: () => edit(row) }) },
     ] }));

@@ -104,7 +104,7 @@ async function connectDialog(view, notice, onDone) {
       h('div', { class: 'channel-name stack' },
         h('span', { class: 'row gap-1' }, badge(networkName(a.network)), h('span', {}, accountName(a)),
           a.username && a.username !== accountName(a) ? h('span', { class: 'muted' }, a.username) : null),
-        // Only a superadmin gets profiles: another client's account must show.
+        // Only a superadmin gets profiles: another tenant's account must show.
         a.profile_id ? h('span', { class: 'help' }, t('social.profile', { name: a.profile_name || a.profile_id }),
           a.tenant_profile ? ` (${t('social.profile.own')})` : '') : null,
         a.can_message ? null : h('span', { class: 'help' }, t('social.noMessages')),
@@ -157,7 +157,7 @@ export function socialSection(view, mine, notice) {
     mount(list, h('ul', { class: 'channel-list stack gap-1' }, channels.map(ch => h('li', { class: 'row gap-1' },
       h('span', { class: 'channel-name row gap-1' }, badge(networkName(ch.network)), h('span', {}, accountName(ch)),
         h('span', { class: 'muted' }, t('social.inbox', { name: ch.inbox_name })),
-        STATUS_KIND[ch.status] ? badge(t(`social.status.${ch.status}`), STATUS_KIND[ch.status]) : null),
+        STATUS_KIND[ch.status] ? badge(t(`social.status.${ch.status}`), STATUS_KIND[ch.status], ch.status === 'unknown' ? 'circle-help' : undefined) : null),
       button({ label: t('social.unlink'), icon: 'x', variant: 'ghost', ariaLabel: `${t('social.unlink')}: ${networkName(ch.network)} ${accountName(ch)}`, onClick: () => unlink(ch) })))));
   }).catch(err => { if (mine === view.current()) mount(list, errorBox(err)); });
 

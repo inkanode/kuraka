@@ -2,7 +2,7 @@ import { registerMessages } from '../core/i18n.js';
 
 registerMessages({
   es: {
-    'nav.queue': 'Cola de correo', 'error.queue_busy': 'El mensaje se está entregando ahora; inténtalo en un minuto.', 'nav.dashboard': 'Métricas', 'monitoring.actions': 'Acciones',
+    'nav.queue': 'Cola de correo', 'error.queue_busy': 'El mensaje se está entregando ahora; inténtalo en un minuto.', 'nav.dashboard': 'Monitoreo', 'monitoring.actions': 'Acciones',
     'queue.created': 'Creado', 'queue.sender': 'Remitente', 'queue.recipients': 'Destinatarios',
     'queue.nextRetry': 'Próximo reintento', 'queue.size': 'Tamaño', 'queue.bytes': '{value} bytes',
     'queue.noSender': 'Sin remitente', 'queue.none': '—', 'queue.retry': 'Reintentar', 'queue.cancel': 'Cancelar envío',
@@ -22,7 +22,7 @@ registerMessages({
     'metric.stalwart_smtp_active_connections': 'Conexiones SMTP activas',
   },
   en: {
-    'nav.queue': 'Mail queue', 'error.queue_busy': 'The message is being delivered right now; try again in a minute.', 'nav.dashboard': 'Metrics', 'monitoring.actions': 'Actions',
+    'nav.queue': 'Mail queue', 'error.queue_busy': 'The message is being delivered right now; try again in a minute.', 'nav.dashboard': 'Monitoring', 'monitoring.actions': 'Actions',
     'queue.created': 'Created', 'queue.sender': 'Sender', 'queue.recipients': 'Recipients',
     'queue.nextRetry': 'Next retry', 'queue.size': 'Size', 'queue.bytes': '{value} bytes',
     'queue.noSender': 'No sender', 'queue.none': '—', 'queue.retry': 'Retry', 'queue.cancel': 'Cancel delivery',

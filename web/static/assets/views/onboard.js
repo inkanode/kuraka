@@ -15,7 +15,7 @@ const BADGE = { pending: 'neutral', ok: 'ok', warn: 'warn', danger: 'danger' };
 const parseMailboxes = text => [...new Map(text.split('\n').map(line => line.trim().split(/\s+/)).filter(([local]) => local)
   .map(([local, ...rest]) => [local.toLowerCase(), { name: local.toLowerCase(), display_name: rest.join(' ') }])).values()];
 
-// Superadmin wizard: client, domain, DNS, mailboxes and Libredesk in one run.
+// Superadmin wizard: tenant, domain, DNS, mailboxes and Libredesk in one run.
 export async function onboardView() {
   const viewHash = location.hash;
   let tenants, providers;
@@ -79,7 +79,7 @@ export async function onboardView() {
     const list = h('div', { class: 'stack gap-2', 'aria-live': 'polite' });
     mount(progress, section(t('onboard.progress'), list));
     return label => {
-      const state = h('span', {}, badge(t('onboard.status.pending'), 'neutral'));
+      const state = h('span', {}, badge(t('onboard.status.pending'), 'neutral', 'clock'));
       const detail = h('div', { class: 'stack gap-1 muted' });
       list.append(h('div', { class: 'stack gap-1' }, h('div', { class: 'row gap-1' }, h('span', { class: 'grow' }, label), state), detail));
       return (kind, ...nodes) => { state.replaceChildren(badge(t(`onboard.status.${kind}`), BADGE[kind])); mount(detail, ...nodes); };
@@ -94,7 +94,7 @@ export async function onboardView() {
     if (!s.tenant && tenant.value === NEW) {
       try {
         const created = await api('POST', '/tenants', { name: tenantName.value.trim() });
-        // Keep the new client selected so a retry does not create it twice.
+        // Keep the new tenant selected so a retry does not create it twice.
         tenants.push(created);
         tenant.append(h('option', { value: String(created.id) }, created.name));
         tenant.value = String(created.id);
