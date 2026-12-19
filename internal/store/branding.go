@@ -17,6 +17,18 @@ type Branding struct {
 	GradientTo         string `json:"gradient_to,omitempty"`
 	Banner             string `json:"banner,omitempty"`
 	MaintenanceMessage string `json:"maintenance_message,omitempty"`
+	// Kuraka panel theme ("oxido", "lapis" or "custom"; empty: oxido), default
+	// mode ("light", "dark" or "system"; empty: system) and the custom theme's
+	// second color. Color is its main one.
+	Theme       string `json:"theme,omitempty"`
+	Mode        string `json:"mode,omitempty"`
+	AccentColor string `json:"accent_color,omitempty"`
+	// Footer seal ("inkanode", "custom" or "hidden"; empty: inkanode). SealLight
+	// and SealDark are branding asset ids; SealURL is an optional https link.
+	Seal      string `json:"seal,omitempty"`
+	SealLight string `json:"seal_light,omitempty"`
+	SealDark  string `json:"seal_dark,omitempty"`
+	SealURL   string `json:"seal_url,omitempty"`
 }
 
 // brandingScope is the unique index key: 0 for global, never a tenant id.
@@ -91,6 +103,7 @@ func (s *Store) GetBrandingAsset(ctx context.Context, id string) (string, []byte
 func (s *Store) DeleteUnusedBrandingAssets(ctx context.Context, olderThan time.Time) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM branding_assets WHERE created_at < ? AND NOT EXISTS (
 		SELECT 1 FROM branding WHERE branding_assets.id IN
-			(json_extract(data, '$.logo'), json_extract(data, '$.icon'), json_extract(data, '$.banner')))`, olderThan.Unix())
+			(json_extract(data, '$.logo'), json_extract(data, '$.icon'), json_extract(data, '$.banner'),
+				json_extract(data, '$.seal_light'), json_extract(data, '$.seal_dark')))`, olderThan.Unix())
 	return storeError("delete unused branding assets", err)
 }

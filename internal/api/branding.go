@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -42,8 +43,10 @@ func resolveBranding(app string, tenant, global map[string]store.Branding) store
 	}
 	var out store.Branding
 	for _, l := range layers {
-		dst := []*string{&out.Name, &out.Logo, &out.Icon, &out.Color, &out.GradientFrom, &out.GradientTo, &out.Banner, &out.MaintenanceMessage}
-		src := []string{l.Name, l.Logo, l.Icon, l.Color, l.GradientFrom, l.GradientTo, l.Banner, l.MaintenanceMessage}
+		dst := []*string{&out.Name, &out.Logo, &out.Icon, &out.Color, &out.GradientFrom, &out.GradientTo, &out.Banner, &out.MaintenanceMessage,
+			&out.Theme, &out.Mode, &out.AccentColor, &out.Seal, &out.SealLight, &out.SealDark, &out.SealURL}
+		src := []string{l.Name, l.Logo, l.Icon, l.Color, l.GradientFrom, l.GradientTo, l.Banner, l.MaintenanceMessage,
+			l.Theme, l.Mode, l.AccentColor, l.Seal, l.SealLight, l.SealDark, l.SealURL}
 		for i, p := range dst {
 			if *p == "" {
 				*p = src[i]
@@ -52,6 +55,10 @@ func resolveBranding(app string, tenant, global map[string]store.Branding) store
 	}
 	if app == "desk" {
 		out = store.Branding{Name: out.Name, Logo: out.Logo, Icon: out.Icon, Color: out.Color}
+	}
+	if app == "stalwart" {
+		out.Theme, out.Mode, out.AccentColor = "", "", ""
+		out.Seal, out.SealLight, out.SealDark, out.SealURL = "", "", "", ""
 	}
 	return out
 }
@@ -70,7 +77,7 @@ func (s *Server) resolvedBranding(ctx context.Context, app string, tenantID *int
 		}
 	}
 	b := resolveBranding(app, tenant, global)
-	for _, p := range []*string{&b.Logo, &b.Icon, &b.Banner} {
+	for _, p := range []*string{&b.Logo, &b.Icon, &b.Banner, &b.SealLight, &b.SealDark} {
 		if *p != "" {
 			*p = s.cfg.PublicURL + "/branding/assets/" + *p
 		}
@@ -181,7 +188,7 @@ func (s *Server) updateBranding(_ http.ResponseWriter, r *http.Request) (any, er
 	if utf8.RuneCountInString(b.MaintenanceMessage) > 500 {
 		return nil, invalid("maintenance_message")
 	}
-	for _, c := range []*string{&b.Color, &b.GradientFrom, &b.GradientTo} {
+	for _, c := range []*string{&b.Color, &b.GradientFrom, &b.GradientTo, &b.AccentColor} {
 		if *c != "" && !brandingColor.MatchString(*c) {
 			return nil, invalid("color")
 		}
@@ -190,7 +197,10 @@ func (s *Server) updateBranding(_ http.ResponseWriter, r *http.Request) (any, er
 	if app == "desk" && (b.Color != "" || b.GradientFrom != "" || b.GradientTo != "" || b.Banner != "") {
 		return nil, invalid("desk branding: only name, logo and icon apply")
 	}
-	for _, id := range []string{b.Logo, b.Icon, b.Banner} {
+	if err := validateThemeSeal(app, b); err != nil {
+		return nil, err
+	}
+	for _, id := range []string{b.Logo, b.Icon, b.Banner, b.SealLight, b.SealDark} {
 		if id == "" {
 			continue
 		}
@@ -220,6 +230,42 @@ func (s *Server) updateBranding(_ http.ResponseWriter, r *http.Request) (any, er
 		desks = s.pushDeskBranding(r.Context(), tenant)
 	}
 	return map[string]any{"saved": b, "desks": desks}, nil
+}
+
+// validateThemeSeal checks the Kuraka-only theme and footer seal fields. Only
+// 'kuraka' and 'default' (which Kuraka inherits) accept them.
+func validateThemeSeal(app string, b store.Branding) error {
+	set := b.Theme != "" || b.Mode != "" || b.AccentColor != "" || b.Seal != "" || b.SealLight != "" || b.SealDark != "" || b.SealURL != ""
+	if set && app != "kuraka" && app != "default" {
+		return invalid("theme and seal: only Kuraka branding applies")
+	}
+	switch b.Theme {
+	case "", "oxido", "lapis", "custom":
+	default:
+		return invalid("theme")
+	}
+	switch b.Mode {
+	case "", "light", "dark", "system":
+	default:
+		return invalid("mode")
+	}
+	switch b.Seal {
+	case "", "inkanode", "hidden":
+	case "custom":
+		if b.SealLight == "" {
+			return invalid("seal_light: required for a custom seal")
+		}
+	default:
+		return invalid("seal")
+	}
+	if b.SealURL != "" {
+		u, err := url.Parse(b.SealURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || len(b.SealURL) > 2048 ||
+			strings.IndexFunc(b.SealURL, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) >= 0 {
+			return invalid("seal_url: expected an https:// address")
+		}
+	}
+	return nil
 }
 
 type deskBranding struct {

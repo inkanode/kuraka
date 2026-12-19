@@ -253,3 +253,115 @@ func TestDeskRootURLPush(t *testing.T) {
 		t.Fatalf("root URL push: %v", hd.branding)
 	}
 }
+
+func TestResolveBrandingThemeSeal(t *testing.T) {
+	global := map[string]store.Branding{
+		"default": {Theme: "lapis", Mode: "dark", Seal: "hidden", SealURL: "https://global.test"},
+		"kuraka":  {AccentColor: "#222222"},
+	}
+	tenant := map[string]store.Branding{
+		"kuraka": {Theme: "custom", Color: "#111111", Seal: "custom", SealLight: "tlight"},
+	}
+	want := store.Branding{Theme: "custom", Mode: "dark", Color: "#111111", AccentColor: "#222222",
+		Seal: "custom", SealLight: "tlight", SealURL: "https://global.test"}
+	if got := resolveBranding("kuraka", tenant, global); got != want {
+		t.Errorf("kuraka: got %+v, want %+v", got, want)
+	}
+	if got := resolveBranding("kuraka", nil, global); got.Theme != "lapis" || got.AccentColor != "#222222" || got.Seal != "hidden" {
+		t.Errorf("global: %+v", got)
+	}
+	// Stalwart and the desk never take theme or seal.
+	for _, app := range []string{"stalwart", "desk"} {
+		got := resolveBranding(app, tenant, global)
+		if got.Theme != "" || got.Mode != "" || got.AccentColor != "" || got.Seal != "" || got.SealLight != "" || got.SealDark != "" || got.SealURL != "" {
+			t.Errorf("%s: %+v", app, got)
+		}
+	}
+}
+
+func TestBrandingThemeSealValidation(t *testing.T) {
+	h := newHarness(t, true)
+	tenant := h.tenant("Acme")
+	id := uploadAsset(t, h.root, "image/png", testPNG)
+	for _, c := range []struct {
+		path string
+		body map[string]string
+	}{
+		{"/branding/kuraka", map[string]string{"theme": "neon"}},
+		{"/branding/kuraka", map[string]string{"theme": "OXIDO"}},
+		{"/branding/kuraka", map[string]string{"mode": "auto"}},
+		{"/branding/kuraka", map[string]string{"accent_color": "red"}},
+		{"/branding/kuraka", map[string]string{"accent_color": "#12345"}},
+		{"/branding/kuraka", map[string]string{"seal": "big"}},
+		{"/branding/kuraka", map[string]string{"seal": "custom"}},
+		{"/branding/kuraka", map[string]string{"seal": "custom", "seal_dark": id}},
+		{"/branding/kuraka", map[string]string{"seal": "custom", "seal_light": strings.Repeat("0", 32)}},
+		{"/branding/kuraka", map[string]string{"seal_light": "../x"}},
+		{"/branding/kuraka", map[string]string{"seal_dark": strings.Repeat("0", 32)}},
+		{"/branding/kuraka", map[string]string{"seal_url": "http://acme.test"}},
+		{"/branding/kuraka", map[string]string{"seal_url": "javascript:alert(1)"}},
+		{"/branding/kuraka", map[string]string{"seal_url": "//acme.test"}},
+		{"/branding/kuraka", map[string]string{"seal_url": "acme.test"}},
+		{"/branding/kuraka", map[string]string{"seal_url": "https://"}},
+		{"/branding/kuraka", map[string]string{"seal_url": "https://acme.test/a b"}},
+		{"/branding/kuraka", map[string]string{"seal_url": "https://acme.test/\n"}},
+		{fmt.Sprintf("/branding/kuraka?tenant=%d", tenant), map[string]string{"seal_url": "ftp://acme.test"}},
+	} {
+		assertCode(t, h.root.do("PUT", c.path, c.body, 422), "invalid_input")
+	}
+	for _, app := range []string{"stalwart", "desk"} {
+		for _, body := range []map[string]string{
+			{"theme": "lapis"}, {"mode": "dark"}, {"accent_color": "#123456"}, {"seal": "hidden"},
+			{"seal_light": id}, {"seal_dark": id}, {"seal_url": "https://acme.test"},
+		} {
+			assertCode(t, h.root.do("PUT", "/branding/"+app, body, 422), "invalid_input")
+		}
+	}
+	out := object(t, h.root.do("PUT", "/branding/kuraka", map[string]string{
+		"theme": "custom", "mode": "light", "color": "#ABCDEF", "accent_color": "#FEDCBA",
+		"seal": "custom", "seal_light": id, "seal_dark": id, "seal_url": "https://acme.test/inka?a=1",
+	}, 200))
+	want := map[string]any{"theme": "custom", "mode": "light", "color": "#abcdef", "accent_color": "#fedcba",
+		"seal": "custom", "seal_light": id, "seal_dark": id, "seal_url": "https://acme.test/inka?a=1"}
+	saved := out["saved"].(map[string]any)
+	if len(saved) != len(want) {
+		t.Fatalf("saved: %v", saved)
+	}
+	for k, v := range want {
+		if saved[k] != v {
+			t.Fatalf("saved %s: %v", k, saved)
+		}
+	}
+	// Default is inherited by Kuraka, so it takes the same fields.
+	h.root.do("PUT", "/branding/default", map[string]string{"theme": "lapis", "mode": "system", "seal": "hidden"}, 200)
+	// A seal that stops using an image releases it.
+	h.root.do("PUT", "/branding/kuraka", map[string]string{"seal": "hidden"}, 200)
+	h.root.do("PUT", "/branding/kuraka", map[string]string{"seal": "inkanode", "seal_url": ""}, 200)
+}
+
+func TestPublicBrandingThemeSeal(t *testing.T) {
+	h := newHarness(t, true)
+	tenant := h.tenant("Acme")
+	light := uploadAsset(t, h.root, "image/png", testPNG)
+	dark := uploadAsset(t, h.root, "image/svg+xml", []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`))
+	base := "http://kuraka.test/branding/assets/"
+	h.root.do("PUT", "/branding/default", map[string]string{"theme": "lapis", "mode": "dark", "seal": "hidden"}, 200)
+	h.root.do("PUT", "/branding/stalwart", map[string]string{"name": "Inka Mail"}, 200)
+	h.root.do("PUT", fmt.Sprintf("/branding/kuraka?tenant=%d", tenant), map[string]string{
+		"theme": "custom", "color": "#123456", "accent_color": "#654321",
+		"seal": "custom", "seal_light": light, "seal_dark": dark, "seal_url": "https://acme.test",
+	}, 200)
+	anon := h.newClient()
+	got := object(t, anon.do("GET", "/branding/kuraka", nil, 200))
+	if len(got) != 3 || got["theme"] != "lapis" || got["mode"] != "dark" || got["seal"] != "hidden" {
+		t.Fatalf("anonymous: %v", got)
+	}
+	got = object(t, h.admin(tenant, "admin@acme.test").do("GET", "/branding/kuraka", nil, 200))
+	if len(got) != 8 || got["theme"] != "custom" || got["mode"] != "dark" || got["color"] != "#123456" || got["accent_color"] != "#654321" ||
+		got["seal"] != "custom" || got["seal_light"] != base+light || got["seal_dark"] != base+dark || got["seal_url"] != "https://acme.test" {
+		t.Fatalf("tenant: %v", got)
+	}
+	if got := object(t, anon.do("GET", "/branding/stalwart", nil, 200)); len(got) != 1 || got["name"] != "Inka Mail" {
+		t.Fatalf("stalwart: %v", got)
+	}
+}

@@ -56,3 +56,32 @@ func TestBrandingAssets(t *testing.T) {
 	_, _, err = s.GetBrandingAsset(ctx, "unused")
 	mustErrorIs(t, err, ErrNotFound)
 }
+
+func TestBrandingThemeSeal(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	want := Branding{Theme: "custom", Mode: "dark", Color: "#111111", AccentColor: "#222222",
+		Seal: "custom", SealLight: "light", SealDark: "dark", SealURL: "https://acme.test"}
+	mustOK(t, s.SetBranding(ctx, nil, "kuraka", want))
+	got, err := s.GetBranding(ctx, nil)
+	if err != nil || got["kuraka"] != want {
+		t.Fatalf("theme and seal: %+v %v", got, err)
+	}
+	// Rows saved before theme and seal existed stay valid.
+	_, err = s.db.ExecContext(ctx, `INSERT INTO branding(tenant_id, app, data) VALUES (NULL, 'desk', '{"name":"Old","logo":"x"}')`)
+	mustOK(t, err)
+	if got, err := s.GetBranding(ctx, nil); err != nil || got["desk"] != (Branding{Name: "Old", Logo: "x"}) {
+		t.Fatalf("old row: %+v %v", got, err)
+	}
+	for _, id := range []string{"light", "dark", "unused"} {
+		mustOK(t, s.CreateBrandingAsset(ctx, id, "image/png", []byte(id)))
+	}
+	mustOK(t, s.DeleteUnusedBrandingAssets(ctx, time.Now().Add(time.Hour)))
+	for _, id := range []string{"light", "dark"} {
+		if _, _, err := s.GetBrandingAsset(ctx, id); err != nil {
+			t.Fatalf("seal asset %s deleted: %v", id, err)
+		}
+	}
+	_, _, err = s.GetBrandingAsset(ctx, "unused")
+	mustErrorIs(t, err, ErrNotFound)
+}
