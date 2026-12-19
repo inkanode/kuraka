@@ -6,8 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.7.0] - Unreleased
 
+### Added
+
+- **Home**: the panel opens on **Home**, which shows what needs attention (domains without a DNS provider, helpdesks with errors or pending, active alerts, available updates), mail and Stalwart monitoring with charts, helpdesks, integrations, tenants and users, updates, the latest audit events and quick links. Each block loads on its own and can be retried, and shows only what the role can see.
+- **Themes**: choose **Oxide** or **Lapis lazuli**, light, dark or by the system, from the menu in the panel. The choice is remembered per browser.
+- **Command palette**: **Ctrl+K** searches pages and actions from anywhere in the panel.
+- **Appearance**: **Appearance** has tabs and a live preview. It sets the base theme (Oxide, Lapis lazuli or custom), the main and accent colors with a contrast warning, the default mode, name, logo and icon, and the footer seal: InkaNode, your own image for light and dark with a link, or hidden.
+
 ### Changed
 
+- **Grouped navigation**: the side menu groups pages by what they are for, and collapses into a menu on small screens.
+- **Fonts**: Outfit and DM Mono are served by Kuraka itself, with nothing fetched from other sites.
+- **Notices and tips**: confirmations appear as toasts, and help buttons open tooltips that work with the keyboard.
+- **States with icons**: every state shows an icon next to its text, never only a color or a dot, and meets AA contrast. Animations respect reduced motion.
+- **Tenants**: the panel uses "Tenants" instead of "Clients" in all texts.
 - **New brand**: a new Kuraka sign (a double-jamb Inca doorway with a node on the threshold), the Oxide palette and the Outfit and DM Mono typefaces. The README gets a new banner, badges and overview and architecture diagrams, in light and dark.
 
 ## [0.6.2] - 2026-12-16

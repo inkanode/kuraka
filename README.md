@@ -77,7 +77,22 @@ You need a VPS with 2 GB of RAM or more, Docker with Compose, ports 25, 80, 443,
 
 ## Versions
 
-### 0.6.2 (2026-12-16, current)
+### 0.7.0 (unreleased, current)
+
+This release brings the new brand, a Home page with the whole panel at a glance and an Appearance page for themes, colors and the footer seal.
+
+#### Kuraka
+
+- Open the panel on **Home**: what needs attention, mail and Stalwart monitoring, helpdesks, integrations, tenants and users, updates, the latest audit events and quick links.
+- Add **Appearance** with a live preview: base theme (Oxide, Lapis lazuli or custom), main and accent colors with a contrast warning, default mode, name, logo, icon and the footer seal (InkaNode, your own image for light and dark, or hidden).
+- Choose **Oxide** or **Lapis lazuli**, light, dark or by the system, from the side menu, and search pages and actions with **Ctrl+K**.
+- Group the side menu by section, show tables as cards on small screens and give every state an icon next to its text.
+- New sign, palette and typefaces (Outfit and DM Mono, served by Kuraka itself), and "Tenants" instead of "Clients" in every text.
+
+<details>
+<summary>Older versions</summary>
+
+### 0.6.2 (2026-12-16)
 
 This release brings Rizamo mentions to the helpdesk and private replies to comments.
 
@@ -126,9 +141,6 @@ This release merges conversations and brings comments, Google reviews and Bluesk
 - Move the webmail to Stalwart WebUI 2.3.0 with Kuraka's branding, views menu and Spanish translation.
 - Add `LIBREDESK_SOCIAL__RELAY_URL` to helpdesk bundles. **System > Updates** applies it with the new Libredesk image (settings version 2).
 - Block `/social-relay` on the panel host in `deploy/Caddyfile`.
-
-<details>
-<summary>Older versions</summary>
 
 ### 0.5.5 (2026-12-13)
 
