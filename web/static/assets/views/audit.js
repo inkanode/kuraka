@@ -1,9 +1,10 @@
 import '../i18n/admin.js';
+import { auditAction } from '../i18n/audit.js';
 import { h, mount } from '../core/h.js';
 import { api } from '../core/api.js';
 import { t, formatDate } from '../core/i18n.js';
 import { getMe } from '../core/session.js';
-import { button, pageHeader, table, badge, errorBox } from '../core/ui.js';
+import { button, pageHeader, table, badge, errorBox, tooltip } from '../core/ui.js';
 
 export async function auditView({ me = getMe() } = {}) {
   const [initial, users] = await Promise.all([
@@ -41,14 +42,18 @@ export async function auditView({ me = getMe() } = {}) {
     status.textContent = t('audit.loaded', { count: rows.length });
     more.hidden = !hasMore;
     end.hidden = hasMore;
-    mount(content, table({ rows: filter === 'all' ? rows : rows.filter(row => row.result === filter), columns: [
+    mount(content, table({ filter: true, rows: filter === 'all' ? rows : rows.filter(row => row.result === filter), columns: [
       { label: t('audit.time'), render: row => formatDate(row.at) },
       { label: t('audit.user'), className: 'mono', render: row => emails.get(row.user_id)
         || (row.user_id == null ? t('audit.anonymous') : row.user_id === me?.id ? t('audit.me') : String(row.user_id)) },
-      { label: t('audit.action'), className: 'mono', render: row => row.action },
+      { label: t('audit.action'), render: row => {
+        const action = auditAction(row.action);
+        // The readable text leads; the raw code stays in the tooltip, and is the text of an unknown action.
+        return action.known ? tooltip(h('span', { tabindex: 0 }, action.text), row.action) : h('span', { class: 'mono' }, action.text);
+      } },
       { label: t('audit.target'), className: 'mono', render: row => {
         const value = String(row.target || '');
-        return h('span', { title: value }, value.length > 64 ? t('admin.truncated', { value: value.slice(0, 64) }) : value);
+        return value.length > 64 ? tooltip(h('span', { tabindex: 0 }, t('admin.truncated', { value: value.slice(0, 64) })), value) : value;
       } },
       { label: t('audit.result'), render: row => badge(t(`audit.${row.result}`), ({ ok: 'ok', denied: 'warn', error: 'danger' })[row.result] || 'neutral') },
       { label: t('audit.ip'), className: 'mono', render: row => row.ip || t('admin.unavailable') },
