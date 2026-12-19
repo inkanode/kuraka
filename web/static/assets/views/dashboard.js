@@ -4,11 +4,11 @@ import { api } from '../core/api.js';
 import { t, formatDate } from '../core/i18n.js';
 import { button, pageHeader, card, table, badge, field, select, textInput, submitForm, confirmDialog, errorBox } from '../core/ui.js';
 
-function sparkline(points) {
+export function sparkline(points, className = 'metric-sparkline') {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 240 48');
-  svg.setAttribute('class', 'metric-sparkline');
+  svg.setAttribute('class', className);
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', t('dashboard.history'));
   if (!points.length) return svg;
