@@ -56,3 +56,4 @@ feat-style-Kuraka-full-design-thread-reply-box-and-contact-p.patch
 feat-style-Kuraka-full-design-automations.patch
 feat-style-Kuraka-full-design-view-sidebar-and-panel-motion.patch
 fix-style-Kuraka-full-design-browser-review-fixes.patch
+fix-inboxes-skip-CSAT-template-on-QR-numbers.patch

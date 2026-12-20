@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CroaBeast <66433837+CroaBeast@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 12:21:38 -0500
+Subject: [PATCH] fix(inboxes): skip CSAT template on QR numbers
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: A WhatsApp number connected by QR code tries to create the CSAT survey template in Meta, which it cannot use, and logs a warning each time.
+Kuraka-Missing-Es: Un número de WhatsApp conectado por código QR intenta crear en Meta la plantilla de la encuesta CSAT, que no puede usar, y deja un aviso en el registro cada vez.
+Kuraka-Adds-En: WhatsApp numbers connected by QR code skip the CSAT template; their survey goes as a link.
+Kuraka-Adds-Es: Los números de WhatsApp conectados por código QR omiten la plantilla CSAT; su encuesta va como enlace.
+---
+ cmd/inboxes.go | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/cmd/inboxes.go b/cmd/inboxes.go
+index 3ac6a64e..1f73d081 100644
+--- a/cmd/inboxes.go
++++ b/cmd/inboxes.go
+@@ -535,7 +535,8 @@ func whatsAppCSATTemplate(app *App, inboxID int) (wtmodels.Template, bool) {
+ 		app.lo.Warn("error reading whatsapp config for csat template", "inbox_id", inboxID, "error", err)
+ 		return wtmodels.Template{}, false
+ 	}
+-	if strings.TrimSpace(cfg.CSATTemplateBody) == "" || strings.TrimSpace(cfg.CSATTemplateLanguage) == "" || strings.TrimSpace(cfg.CSATTemplateButtonText) == "" {
++	// A number linked by QR code cannot use Meta templates, so its survey goes as a link.
++	if cfg.ConnectedByQR || strings.TrimSpace(cfg.CSATTemplateBody) == "" || strings.TrimSpace(cfg.CSATTemplateLanguage) == "" || strings.TrimSpace(cfg.CSATTemplateButtonText) == "" {
+ 		return wtmodels.Template{}, false
+ 	}
+ 	root, err := app.setting.GetAppRootURL()
