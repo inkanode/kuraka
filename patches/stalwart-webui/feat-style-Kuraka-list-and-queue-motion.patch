@@ -1,0 +1,681 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:31:31 -0500
+Subject: [PATCH] feat(style): Kuraka list and queue motion
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Lists and the mail queue get the Kuraka motion: the mass action bar rises, the selection banner and filters fold, rows rise in, retried rows flash, cancelled rows leave and the rest close the gap.
+Kuraka-Adds-Es: Las listas y la cola de correo tienen el movimiento de Kuraka: la barra de acciones sube, el aviso de selección y los filtros se pliegan, las filas entran, las reintentadas parpadean y las canceladas salen mientras las demás ocupan su sitio.
+Kuraka-Missing-En: Lists and the mail queue change without animation.
+Kuraka-Missing-Es: Las listas y la cola de correo cambian sin animación.
+---
+ src/components/common/FloatingActionBar.tsx |  8 ++-
+ src/components/common/KurakaCollapse.tsx    |  9 +++
+ src/components/lists/ColumnHeader.tsx       | 12 ++--
+ src/components/lists/DynamicList.tsx        | 52 ++++++++++++--
+ src/components/lists/FilterBar.tsx          | 76 +++++++++++---------
+ src/components/lists/ListTable.tsx          | 22 +++++-
+ src/components/lists/SelectionBanner.tsx    | 13 ++--
+ src/hooks/useFlip.ts                        | 37 ++++++++++
+ src/index.css                               |  1 +
+ src/lib/kurakaMotion.ts                     |  9 +++
+ src/styles/kuraka-lists.css                 | 78 +++++++++++++++++++++
+ 11 files changed, 266 insertions(+), 51 deletions(-)
+ create mode 100644 src/hooks/useFlip.ts
+ create mode 100644 src/styles/kuraka-lists.css
+
+diff --git a/src/components/common/FloatingActionBar.tsx b/src/components/common/FloatingActionBar.tsx
+index db09a0e..1716cb1 100644
+--- a/src/components/common/FloatingActionBar.tsx
++++ b/src/components/common/FloatingActionBar.tsx
+@@ -5,6 +5,8 @@
+  */
+ 
+ import type { ReactNode } from 'react';
++import { ListChecks, type LucideIcon } from 'lucide-react';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ 
+ export function FloatingActionBar({ label, children }: { label?: string; children: ReactNode }) {
+   return (
+@@ -12,6 +14,7 @@ export function FloatingActionBar({ label, children }: { label?: string; childre
+       <div
+         role={label ? 'group' : undefined}
+         aria-label={label}
++        data-k="floating-bar"
+         className="pointer-events-auto flex max-w-full items-center gap-1.5 rounded-full bg-ink p-1.5 text-ink-foreground shadow-ink"
+       >
+         {children}
+@@ -24,6 +27,9 @@ export function FloatingActionDivider() {
+   return <span className="mx-0.5 h-5 w-px bg-ink-foreground/15" aria-hidden="true" />;
+ }
+ 
+-export function FloatingActionDot() {
++/** A colored dot; with the Kuraka full style an icon instead (states are an icon plus text, never a dot). */
++export function FloatingActionDot({ icon: Icon = ListChecks }: { icon?: LucideIcon }) {
++  const full = useKurakaStyle() === 'full';
++  if (full) return <Icon className="h-4 w-4 shrink-0 text-ink-accent" aria-hidden="true" />;
+   return <span className="h-2 w-2 shrink-0 rounded-full bg-ink-accent" aria-hidden="true" />;
+ }
+diff --git a/src/components/common/KurakaCollapse.tsx b/src/components/common/KurakaCollapse.tsx
+index aadc9ab..f629de4 100644
+--- a/src/components/common/KurakaCollapse.tsx
++++ b/src/components/common/KurakaCollapse.tsx
+@@ -8,6 +8,15 @@ interface KurakaCollapseProps {
+   children: ReactNode;
+ }
+ 
++/** Kuraka "full" style: content that unfolds once when it mounts (grid-template-rows 0fr to 1fr). */
++export function KurakaAppear({ className, children }: { className?: string; children: ReactNode }) {
++  return (
++    <div className={cn('k-appear', className)}>
++      <div className="k-appear-in">{children}</div>
++    </div>
++  );
++}
++
+ /**
+  * Kuraka "full" style: content that folds with grid-template-rows (no height measuring).
+  * Closed content stays mounted but hidden, so the fold can be animated both ways.
+diff --git a/src/components/lists/ColumnHeader.tsx b/src/components/lists/ColumnHeader.tsx
+index 514c593..0257ae4 100644
+--- a/src/components/lists/ColumnHeader.tsx
++++ b/src/components/lists/ColumnHeader.tsx
+@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
+ import { ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react';
+ 
+ import { cn } from '@/lib/utils';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import type { Column } from '@/types/schema';
+ import type { ListSort } from './listUrlState';
+ 
+@@ -24,6 +25,7 @@ interface ColumnHeaderProps {
+ 
+ export function ColumnHeader({ column, sortable, sort, onSort, className: extra }: ColumnHeaderProps) {
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
+   const direction = sort?.field === column.name ? (sort.ascending ? 'ascending' : 'descending') : 'none';
+   const className = cn(HEADER_CELL, extra);
+ 
+@@ -51,12 +53,14 @@ export function ColumnHeader({ column, sortable, sort, onSort, className: extra
+         className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 uppercase tracking-wider hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+       >
+         {column.label}
+-        {direction === 'ascending' ? (
++        {direction === 'none' ? (
++          <ArrowUpDown className="h-3 w-3" aria-hidden />
++        ) : full ? (
++          <ChevronUp className="h-3.5 w-3.5" data-k-sort={direction} aria-hidden />
++        ) : direction === 'ascending' ? (
+           <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+-        ) : direction === 'descending' ? (
+-          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+         ) : (
+-          <ArrowUpDown className="h-3 w-3" aria-hidden />
++          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+         )}
+       </button>
+     </th>
+diff --git a/src/components/lists/DynamicList.tsx b/src/components/lists/DynamicList.tsx
+index 007480d..c1d8658 100644
+--- a/src/components/lists/DynamicList.tsx
++++ b/src/components/lists/DynamicList.tsx
+@@ -4,7 +4,7 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
+-import { Suspense, useState, type ReactNode } from 'react';
++import { Suspense, useMemo, useState, type ReactNode } from 'react';
+ import { useNavigate, useSearchParams } from 'react-router-dom';
+ import { useTranslation } from 'react-i18next';
+ import { Loader2, Plus, Table2 } from 'lucide-react';
+@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
+ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+ import { EnterpriseUpsell } from '@/components/common/EnterpriseUpsell';
+ import { useIsCommunity, usePermissionCheckers } from '@/hooks/usePermissions';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
++import { cssMs, motionOff, sleep } from '@/lib/kurakaMotion';
+ import { useResolvedView } from '@/hooks/useResolvedView';
+ import { withDestroyContentsNotice } from '@/lib/destroyContents';
+ import { layoutViewFor } from '@/lib/layout';
+@@ -59,9 +61,11 @@ interface PendingConfirm {
+   confirmLabel: string;
+   cancelLabel?: string;
+   destructive: boolean;
+-  onConfirm: () => Promise<unknown>;
++  onConfirm: () => unknown;
+ }
+ 
++const NO_IDS: ReadonlySet<string> = new Set<string>();
++
+ interface DynamicListProps {
+   viewName: string;
+ }
+@@ -251,6 +255,9 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+   const isCommunity = useIsCommunity();
+   const [upsellOpen, setUpsellOpen] = useState(false);
+   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
++  const full = useKurakaStyle() === 'full';
++  const [leaving, setLeaving] = useState<ReadonlySet<string>>(NO_IDS);
++  const [flashing, setFlashing] = useState<ReadonlySet<string>>(NO_IDS);
+   const [actionDialog, setActionDialog] = useState<{
+     dialog: ItemActionDialog;
+     row: Readonly<Record<string, unknown>>;
+@@ -293,6 +300,29 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+   );
+ 
+   const busy = listState.isFetching || actions.pending;
++  // Rows that left (cancel) stay hidden until the server list no longer has them.
++  const leavingNow = useMemo(() => {
++    if (leaving.size === 0) return NO_IDS;
++    return new Set(items.flatMap((item) => itemId(item) ?? []).filter((id) => leaving.has(id)));
++  }, [items, leaving]);
++
++  /** Kuraka full style: the rows play their exit first, then the action runs. Without motion it just runs. */
++  const leave = async (ids: string[], run: () => Promise<boolean>) => {
++    if (!full || motionOff()) {
++      await run();
++      return;
++    }
++    setLeaving(new Set(ids));
++    await sleep(cssMs('--duration-base'));
++    if (!(await run())) setLeaving(NO_IDS);
++  };
++
++  /** Kuraka full style: the cells of these rows flash with the highlight color. */
++  const flash = (ids: string[]) => {
++    if (!full || motionOff()) return;
++    setFlashing(new Set(ids));
++    window.setTimeout(() => setFlashing(NO_IDS), cssMs('--duration-slow'));
++  };
+   const selectedCount = selection.allMatching ? (total ?? selection.selectedIds.length) : selection.selectedIds.length;
+   const nameFor = (count: number) => (count === 1 ? list.singularName : list.pluralName);
+ 
+@@ -300,14 +330,16 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+     const count = selectedCount;
+     const name = nameFor(count);
+     const allMatching = selection.allMatching;
++    const ids = selection.selectedIds;
+     const run = async () => {
+       const ok = await actions.runMassAction(action, {
+-        ids: selection.selectedIds,
++        ids,
+         allMatching,
+         filter: listState.jmapFilter,
+         sort: listState.jmapSort,
+       });
+       if (ok) selection.clear();
++      return ok;
+     };
+     if (action.type === 'delete') {
+       setConfirm({
+@@ -333,7 +365,7 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+         ),
+         confirmLabel: t('list.deleteAll', 'Delete all'),
+         destructive: true,
+-        onConfirm: run,
++        onConfirm: full && !allMatching ? () => void leave(ids, run) : run,
+       });
+       return;
+     }
+@@ -346,7 +378,9 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+       }),
+       confirmLabel: action.label,
+       destructive: false,
+-      onConfirm: run,
++      onConfirm: async () => {
++        if ((await run()) && !allMatching) flash(ids);
++      },
+     });
+   };
+ 
+@@ -355,6 +389,7 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+     const run = async () => {
+       const ok = await actions.runItemAction(action, id);
+       if (ok && action.type === 'delete') selection.deselect(id);
++      return ok;
+     };
+     if (action.type === 'delete') {
+       setConfirm({
+@@ -367,7 +402,7 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+         ),
+         confirmLabel: t('list.delete', 'Delete'),
+         destructive: true,
+-        onConfirm: run,
++        onConfirm: full ? () => void leave([id], run) : run,
+       });
+       return;
+     }
+@@ -381,12 +416,13 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+       confirmLabel: action.label,
+       destructive: false,
+       onConfirm: async () => {
+-        await actions.runItemAction(
++        const ok = await actions.runItemAction(
+           action,
+           id,
+           prompt ? (updated) => prompt.outcome(updated, t) : undefined,
+           prompt?.notice ? (failure) => prompt.notice?.(failure, t) ?? null : undefined,
+         );
++        if (ok) flash([id]);
+       },
+     });
+   };
+@@ -477,6 +513,8 @@ function DynamicListView({ viewName, schema, resolved, list, account, switcher }
+           }
+           loading={listState.isLoading}
+           busy={busy}
++          leaving={leavingNow}
++          flashing={flashing}
+         />
+ 
+         {(items.length > 0 || state.anchors.length > 0) && (
+diff --git a/src/components/lists/FilterBar.tsx b/src/components/lists/FilterBar.tsx
+index 067a754..3f81df2 100644
+--- a/src/components/lists/FilterBar.tsx
++++ b/src/components/lists/FilterBar.tsx
+@@ -10,6 +10,8 @@ import { ChevronDown, ChevronUp, Filter as FilterIcon, RotateCcw, Search } from
+ 
+ import { Button } from '@/components/ui/button';
+ import { cn } from '@/lib/utils';
++import { KurakaCollapse } from '@/components/common/KurakaCollapse';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+ import type { Filter, Schema } from '@/types/schema';
+ import { filtersKey } from './listUrlState';
+@@ -27,6 +29,7 @@ interface FilterBarProps {
+ 
+ export function FilterBar({ schema, filters, applied, isXPrefixed, disabled, onApply, onReset }: FilterBarProps) {
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
+   const panelId = useId();
+   const appliedKey = filtersKey(applied);
+   const [open, setOpen] = useState(() => Object.keys(applied).length > 0);
+@@ -53,12 +56,46 @@ export function FilterBar({ schema, filters, applied, isXPrefixed, disabled, onA
+ 
+   const activeCount = filters.filter((f) => Object.hasOwn(applied, f.field) && applied[f.field] !== '').length;
+ 
++  const filterForm = (
++    <form
++      role="search"
++      aria-label={t('list.filters', 'Filters')}
++      onSubmit={handleSubmit}
++      className="mx-2.5 mb-2.5 rounded-xl bg-muted p-4"
++    >
++      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
++        {filters.map((filter) => (
++          <FilterField
++            key={filter.field}
++            schema={schema}
++            filter={filter}
++            values={values}
++            isXPrefixed={isXPrefixed}
++            onChange={setValue}
++            onCommit={(field, value) => onApply({ ...applied, [field]: value })}
++          />
++        ))}
++      </div>
++      <div className="mt-4 flex items-center justify-end gap-2">
++        <Button type="button" variant="ghost" size="sm" onClick={handleReset} disabled={disabled}>
++          <RotateCcw aria-hidden />
++          {t('list.resetFilters', 'Reset')}
++        </Button>
++        <Button type="submit" size="sm" disabled={disabled}>
++          <Search aria-hidden />
++          {t('list.searchFilters', 'Search')}
++        </Button>
++      </div>
++    </form>
++  );
++
+   return (
+     <Collapsible open={open} onOpenChange={setOpen}>
+       <div className="flex flex-wrap items-center gap-2 p-2.5">
+         <CollapsibleTrigger asChild>
+           <button
+             type="button"
++            data-k-filter-toggle=""
+             aria-controls={panelId}
+             className={cn(
+               'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200 ease-bento focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+@@ -85,38 +122,13 @@ export function FilterBar({ schema, filters, applied, isXPrefixed, disabled, onA
+           </button>
+         </CollapsibleTrigger>
+       </div>
+-      <CollapsibleContent id={panelId}>
+-        <form
+-          role="search"
+-          aria-label={t('list.filters', 'Filters')}
+-          onSubmit={handleSubmit}
+-          className="mx-2.5 mb-2.5 rounded-xl bg-muted p-4"
+-        >
+-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+-            {filters.map((filter) => (
+-              <FilterField
+-                key={filter.field}
+-                schema={schema}
+-                filter={filter}
+-                values={values}
+-                isXPrefixed={isXPrefixed}
+-                onChange={setValue}
+-                onCommit={(field, value) => onApply({ ...applied, [field]: value })}
+-              />
+-            ))}
+-          </div>
+-          <div className="mt-4 flex items-center justify-end gap-2">
+-            <Button type="button" variant="ghost" size="sm" onClick={handleReset} disabled={disabled}>
+-              <RotateCcw aria-hidden />
+-              {t('list.resetFilters', 'Reset')}
+-            </Button>
+-            <Button type="submit" size="sm" disabled={disabled}>
+-              <Search aria-hidden />
+-              {t('list.searchFilters', 'Search')}
+-            </Button>
+-          </div>
+-        </form>
+-      </CollapsibleContent>
++      {full ? (
++        <KurakaCollapse id={panelId} open={open}>
++          {filterForm}
++        </KurakaCollapse>
++      ) : (
++        <CollapsibleContent id={panelId}>{filterForm}</CollapsibleContent>
++      )}
+     </Collapsible>
+   );
+ }
+diff --git a/src/components/lists/ListTable.tsx b/src/components/lists/ListTable.tsx
+index a4ff939..a19452c 100644
+--- a/src/components/lists/ListTable.tsx
++++ b/src/components/lists/ListTable.tsx
+@@ -4,12 +4,15 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
+-import type { MouseEvent, ReactNode } from 'react';
++import { useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+ import { Link, useNavigate } from 'react-router-dom';
+ import { useTranslation } from 'react-i18next';
+ 
+ import { Checkbox } from '@/components/ui/checkbox';
+ import { cn } from '@/lib/utils';
++import { useFlip } from '@/hooks/useFlip';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
++import { motionOff } from '@/lib/kurakaMotion';
+ import type { Column, Field, Schema } from '@/types/schema';
+ import { isEmptyValue } from '@/lib/embeddedSchema';
+ import { ListCell } from './ListCell';
+@@ -40,6 +43,10 @@ interface ListTableProps {
+   renderRowActions: ((item: ListItem, id: string, label: string) => ReactNode) | null;
+   loading: boolean;
+   busy: boolean;
++  /** Rows playing their exit (Kuraka full style); they stay until the server removes them. */
++  leaving?: ReadonlySet<string>;
++  /** Rows whose cells flash after an action (Kuraka full style). */
++  flashing?: ReadonlySet<string>;
+ }
+ 
+ const BODY_CELL = 'px-3.5 py-2.5 first:pl-5 last:pr-5 align-middle max-sm:p-0';
+@@ -93,6 +100,8 @@ export function ListTable({
+   renderRowActions,
+   loading,
+   busy,
++  leaving,
++  flashing,
+ }: ListTableProps) {
+   const { t } = useTranslation();
+   const navigate = useNavigate();
+@@ -104,6 +113,10 @@ export function ListTable({
+   });
+   const overflowing = edges.start || edges.end;
+   const narrowHeader = selection !== null;
++  const full = useKurakaStyle() === 'full';
++  const body = useRef<HTMLTableSectionElement>(null);
++  const rowsKey = rows.map((row) => row.id).join('|');
++  useFlip(body, 'tr[data-row]', 'data-row', rowsKey, full);
+ 
+   return (
+     <div className="relative">
+@@ -159,7 +172,7 @@ export function ListTable({
+               )}
+             </tr>
+           </thead>
+-          <tbody role="rowgroup" className="max-sm:block">
++          <tbody ref={body} role="rowgroup" className="max-sm:block">
+             {loading && rows.length === 0 ? (
+               <tr>
+                 <td colSpan={colSpan} className="border-t border-border px-3 py-12">
+@@ -169,7 +182,7 @@ export function ListTable({
+             ) : rows.length === 0 ? (
+               <ListTableMessage colSpan={colSpan}>{t('list.noResults', 'No results found')}</ListTableMessage>
+             ) : (
+-              rows.map(({ item, id }) => {
++              rows.map(({ item, id }, index) => {
+                 const label = rowLabel(item);
+                 const href = rowHref(id);
+                 const locked = rowSelectable ? !rowSelectable(item) : false;
+@@ -178,6 +191,9 @@ export function ListTable({
+                     key={id}
+                     role="row"
+                     data-row={id}
++                    data-k-leaving={leaving?.has(id) || undefined}
++                    data-k-flash={flashing?.has(id) || undefined}
++                    style={full && !motionOff() ? ({ '--i': Math.min(index, 12) } as CSSProperties) : undefined}
+                     className={cn(
+                       'border-t border-border transition-colors duration-150',
+                       NARROW_ROW,
+diff --git a/src/components/lists/SelectionBanner.tsx b/src/components/lists/SelectionBanner.tsx
+index d07f0ca..f35cb2c 100644
+--- a/src/components/lists/SelectionBanner.tsx
++++ b/src/components/lists/SelectionBanner.tsx
+@@ -4,7 +4,10 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
++import type { ReactNode } from 'react';
+ import { useTranslation } from 'react-i18next';
++import { KurakaAppear } from '@/components/common/KurakaCollapse';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ 
+ interface SelectionBannerProps {
+   allMatching: boolean;
+@@ -24,11 +27,13 @@ export function SelectionBanner({
+   onClear,
+ }: SelectionBannerProps) {
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
++  const appear = (banner: ReactNode) => (full ? <KurakaAppear>{banner}</KurakaAppear> : banner);
+   const linkClass =
+     'font-semibold text-brand-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm';
+ 
+   if (allMatching) {
+-    return (
++    return appear(
+       <div
+         role="status"
+         className="border-t border-border first:border-t-0 bg-highlight/70 px-5 py-2.5 text-center text-[13px]"
+@@ -40,13 +45,13 @@ export function SelectionBanner({
+         <button type="button" className={linkClass} onClick={onClear}>
+           {t('list.clearSelection', 'Clear selection')}
+         </button>
+-      </div>
++      </div>,
+     );
+   }
+ 
+   if (total === null || total <= pageCount) return null;
+ 
+-  return (
++  return appear(
+     <div
+       role="status"
+       className="border-t border-border first:border-t-0 bg-muted/60 px-5 py-2.5 text-center text-[13px]"
+@@ -58,6 +63,6 @@ export function SelectionBanner({
+           name: pluralName,
+         })}
+       </button>
+-    </div>
++    </div>,
+   );
+ }
+diff --git a/src/hooks/useFlip.ts b/src/hooks/useFlip.ts
+new file mode 100644
+index 0000000..9f96ab2
+--- /dev/null
++++ b/src/hooks/useFlip.ts
+@@ -0,0 +1,37 @@
++import { useLayoutEffect, useRef, type RefObject } from 'react';
++import { cssMs, cssToken, motionOff } from '@/lib/kurakaMotion';
++
++/**
++ * Kuraka "full" style: FLIP for a vertical list. When `watch` changes, every element matching
++ * `selector` that moved slides from its old place to the new one with a transform (duration and
++ * curve from the motion tokens). Skipped with prefers-reduced-motion or when `enabled` is false.
++ */
++export function useFlip(
++  host: RefObject<HTMLElement | null>,
++  selector: string,
++  keyAttr: string,
++  watch: unknown,
++  enabled: boolean,
++) {
++  const tops = useRef(new Map<string, number>());
++
++  useLayoutEffect(() => {
++    const root = host.current;
++    if (!root) return;
++    const animate = enabled && !motionOff();
++    const duration = animate ? cssMs('--duration-base') : 0;
++    const easing = animate ? cssToken('--ease-out') : 'linear';
++    const next = new Map<string, number>();
++    root.querySelectorAll<HTMLElement>(selector).forEach((el) => {
++      const key = el.getAttribute(keyAttr);
++      if (!key) return;
++      next.set(key, el.offsetTop);
++      const before = tops.current.get(key);
++      if (before === undefined || duration <= 0) return;
++      const delta = before - el.offsetTop;
++      if (Math.abs(delta) < 1) return;
++      el.animate([{ transform: 'translateY(' + delta + 'px)' }, { transform: 'translateY(0)' }], { duration, easing });
++    });
++    tops.current = next;
++  }, [host, selector, keyAttr, watch, enabled]);
++}
+diff --git a/src/index.css b/src/index.css
+index 7d328ae..5d6497f 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -13,6 +13,7 @@
+ @import './styles/kuraka-tokens.css';
+ @import './styles/kuraka-components.css';
+ @import './styles/kuraka-layout.css';
++@import './styles/kuraka-lists.css';
+ @import './styles/kuraka-dashboard.css';
+ 
+ @custom-variant dark (&:where(.dark, .dark *));
+diff --git a/src/lib/kurakaMotion.ts b/src/lib/kurakaMotion.ts
+index 1fed905..7b1ad91 100644
+--- a/src/lib/kurakaMotion.ts
++++ b/src/lib/kurakaMotion.ts
+@@ -17,6 +17,15 @@ export function motionOff(): boolean {
+   return prefersReducedMotion() || cssMs('--duration-base') <= 0;
+ }
+ 
++/** A CSS custom property (e.g. an easing token such as '--ease-out') as a string. */
++export function cssToken(token: string): string {
++  return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
++}
++
++export function sleep(ms: number): Promise<void> {
++  return new Promise((resolve) => window.setTimeout(resolve, ms));
++}
++
+ export function easeOutCubic(p: number): number {
+   return 1 - Math.pow(1 - p, 3);
+ }
+diff --git a/src/styles/kuraka-lists.css b/src/styles/kuraka-lists.css
+new file mode 100644
+index 0000000..4bc345d
+--- /dev/null
++++ b/src/styles/kuraka-lists.css
+@@ -0,0 +1,78 @@
++/*
++ * Kuraka "full" style (A): lists and the mail queue: mass action bar, selection banner, folding
++ * filters, sort arrows, rows in and out, retry highlight.
++ * Gated on :root[data-kuraka-style='full']; durations and curves come from motion.css tokens.
++ * Rows that leave play k-row-out; the rest of the list closes the gap with FLIP (hooks/useFlip.ts).
++ */
++
++@keyframes k-unfold {
++  from {
++    grid-template-rows: 0fr;
++    opacity: 0;
++  }
++}
++
++:root[data-kuraka-style='full'] {
++  /* Floating action bars (mass actions, form actions) rise 16 px. */
++  [data-k='floating-bar'] {
++    border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-panel);
++    box-shadow: var(--k-shadow-float);
++    animation: k-toast-in var(--duration-base) var(--ease-out) backwards;
++  }
++
++  /* Content that unfolds once when it mounts (selection banner, list errors). */
++  .k-appear {
++    display: grid;
++    grid-template-rows: 1fr;
++    animation: k-unfold var(--duration-base) var(--ease-out) backwards;
++  }
++
++  .k-appear > .k-appear-in {
++    min-height: 0;
++    overflow: hidden;
++  }
++
++  /* Filters: a flat toggle, the panel folds with grid-template-rows. */
++  [data-k-filter-toggle] {
++    border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-ctl);
++    transition-property: color, background-color, transform;
++    transition-duration: var(--duration-fast);
++    transition-timing-function: var(--ease-out);
++  }
++
++  [data-k-filter-toggle] > svg:last-child {
++    transition: transform var(--duration-base) var(--ease-out);
++  }
++
++  form[role='search'] {
++    border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-panel);
++    background-color: transparent;
++  }
++
++  /* Sort arrows turn instead of swapping. */
++  [data-k-sort] {
++    transition: rotate var(--duration-base) var(--ease-out);
++  }
++
++  [data-k-sort='descending'] {
++    rotate: 180deg;
++  }
++
++  /* Rows: they rise in staggered 30 ms, leave 16 px to the right with a fade, flash after an action. */
++  [data-slot='table-scroller'] tbody tr[data-row] {
++    animation: k-rise var(--duration-base) var(--ease-out) backwards;
++    animation-delay: calc(var(--i, 0) * var(--stagger-fast));
++  }
++
++  [data-slot='table-scroller'] tbody tr[data-k-leaving] {
++    animation: k-row-out var(--duration-base) var(--ease-in-out) both;
++    pointer-events: none;
++  }
++
++  [data-slot='table-scroller'] tbody tr[data-k-flash] > :is(td, th) {
++    animation: k-flash var(--duration-slow) var(--ease-out);
++  }
++}

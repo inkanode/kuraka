@@ -1,0 +1,251 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:18:09 -0500
+Subject: [PATCH] feat(style): Kuraka dashboard chart, ranking bars and refresh
+ state
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: The dashboard chart draws left to right with the palette colors, ranking bars grow staggered, and refreshing spins the icon and dims the cards.
+Kuraka-Adds-Es: El gráfico del Resumen se dibuja de izquierda a derecha con los colores de la paleta, las barras de rechazos crecen escalonadas y al actualizar gira el icono y se atenúan las tarjetas.
+Kuraka-Missing-En: The dashboard chart and ranking bars show without animation.
+Kuraka-Missing-Es: El gráfico y las barras de rechazos del Resumen se muestran sin animación.
+---
+ .../dashboard/components/DashboardChart.tsx   | 29 ++++++++++---
+ .../dashboard/components/PeriodSelector.tsx   |  4 ++
+ .../dashboard/components/RankingTile.tsx      | 41 +++++++++++++++----
+ .../dashboard/components/chartColor.ts        |  6 +++
+ src/styles/kuraka-dashboard.css               | 14 +++++++
+ 5 files changed, 81 insertions(+), 13 deletions(-)
+ create mode 100644 src/features/dashboard/components/chartColor.ts
+
+diff --git a/src/features/dashboard/components/DashboardChart.tsx b/src/features/dashboard/components/DashboardChart.tsx
+index 2916679..beab863 100644
+--- a/src/features/dashboard/components/DashboardChart.tsx
++++ b/src/features/dashboard/components/DashboardChart.tsx
+@@ -4,7 +4,7 @@
+  * SPDX-License-Identifier: LicenseRef-SEL
+  */
+ 
+-import { useMemo } from 'react';
++import { useMemo, useState } from 'react';
+ import { LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+ 
+ import { Info } from 'lucide-react';
+@@ -17,6 +17,9 @@ import { bucketTimestamps, chartBucketValues, getBucketCount, formatTimeTick, fo
+ import { ChartSizedContainer } from './ChartSizedContainer';
+ import { toneClasses } from './tone';
+ import { cn } from '@/lib/utils';
++import { cssMs, prefersReducedMotion } from '@/lib/kurakaMotion';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
++import { kurakaChartColor } from './chartColor';
+ 
+ interface DashboardChartProps {
+   chart: ChartSchema & Placement;
+@@ -28,6 +31,20 @@ interface DashboardChartProps {
+ 
+ export function DashboardChart({ chart, historySamples, historyWindow, period, className }: DashboardChartProps) {
+   const toneClass = toneClasses(chart.tone);
++  const full = useKurakaStyle() === 'full';
++  const seriesColor = full ? kurakaChartColor : getChartColor;
++  // Full style: the first drawing takes --duration-draw (left to right); new data then interpolates in --duration-slow.
++  const [drawn, setDrawn] = useState(false);
++  const drawMs = full && !prefersReducedMotion() ? cssMs('--duration-draw') : 0;
++  const animation =
++    drawMs > 0
++      ? {
++          isAnimationActive: true,
++          animationDuration: drawn ? cssMs('--duration-slow') : drawMs,
++          animationEasing: 'ease-out' as const,
++          onAnimationEnd: () => setDrawn(true),
++        }
++      : { isAnimationActive: false };
+   const { from, to } = historyWindow;
+   const bucketCount = getBucketCount(period);
+   const valueFormat = chart.valueFormat ?? 'number';
+@@ -63,7 +80,7 @@ export function DashboardChart({ chart, historySamples, historyWindow, period, c
+     };
+ 
+     const seriesElements = chart.series.map((s, i) => {
+-      const color = getChartColor(i);
++      const color = seriesColor(i);
+       const key = s.label;
+ 
+       switch (chart.kind) {
+@@ -79,7 +96,7 @@ export function DashboardChart({ chart, historySamples, historyWindow, period, c
+               strokeLinejoin="round"
+               dot={false}
+               activeDot={{ r: 3.5, strokeWidth: 0 }}
+-              isAnimationActive={false}
++              {...animation}
+               connectNulls
+             />
+           );
+@@ -95,7 +112,7 @@ export function DashboardChart({ chart, historySamples, historyWindow, period, c
+               strokeWidth={2}
+               activeDot={{ r: 3.5, strokeWidth: 0 }}
+               stackId={chart.stacked ? '1' : undefined}
+-              isAnimationActive={false}
++              {...animation}
+               connectNulls
+             />
+           );
+@@ -108,7 +125,7 @@ export function DashboardChart({ chart, historySamples, historyWindow, period, c
+               radius={chart.stacked ? 0 : [4, 4, 0, 0]}
+               maxBarSize={28}
+               stackId={chart.stacked ? '1' : undefined}
+-              isAnimationActive={false}
++              {...animation}
+             />
+           );
+       }
+@@ -189,7 +206,7 @@ export function DashboardChart({ chart, historySamples, historyWindow, period, c
+                 <span
+                   aria-hidden="true"
+                   className="size-2 shrink-0 rounded-full"
+-                  style={{ backgroundColor: getChartColor(i) }}
++                  style={{ backgroundColor: seriesColor(i) }}
+                 />
+                 {s.label}
+               </li>
+diff --git a/src/features/dashboard/components/PeriodSelector.tsx b/src/features/dashboard/components/PeriodSelector.tsx
+index 883f320..934e858 100644
+--- a/src/features/dashboard/components/PeriodSelector.tsx
++++ b/src/features/dashboard/components/PeriodSelector.tsx
+@@ -13,6 +13,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+ import { Input } from '@/components/ui/input';
+ import { Label } from '@/components/ui/label';
+ import { cn } from '@/lib/utils';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { useDashboardStore } from '../stores/dashboardStore';
+ import type { PresetKey } from '../types/metrics';
+ import { presetLabel, PRESET_KEYS } from '../types/metrics';
+@@ -24,6 +25,7 @@ interface PeriodSelectorProps {
+ 
+ export function PeriodSelector({ onRefresh, loading }: PeriodSelectorProps) {
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
+   const period = useDashboardStore((s) => s.period);
+   const setPreset = useDashboardStore((s) => s.setPreset);
+   const setPeriod = useDashboardStore((s) => s.setPeriod);
+@@ -116,6 +118,8 @@ export function PeriodSelector({ onRefresh, loading }: PeriodSelectorProps) {
+         size="icon"
+         onClick={onRefresh}
+         disabled={loading}
++        data-k-refresh=""
++        aria-busy={full && loading ? true : undefined}
+         className="size-8"
+         aria-label={t('dashboard.refresh', 'Refresh')}
+       >
+diff --git a/src/features/dashboard/components/RankingTile.tsx b/src/features/dashboard/components/RankingTile.tsx
+index c4f6a4e..619eacb 100644
+--- a/src/features/dashboard/components/RankingTile.tsx
++++ b/src/features/dashboard/components/RankingTile.tsx
+@@ -4,8 +4,13 @@
+  * SPDX-License-Identifier: LicenseRef-SEL
+  */
+ 
++import type { CSSProperties } from 'react';
++import { useTranslation } from 'react-i18next';
++import { Inbox } from 'lucide-react';
+ import { Card } from '@/components/ui/card';
+ import { getChartColor } from '@/components/ui/chart';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
++import { kurakaChartColor } from './chartColor';
+ import { cn } from '@/lib/utils';
+ import type { Ranking, Placement } from '../types/schema';
+ import type { Metric } from '../types/metrics';
+@@ -20,6 +25,8 @@ interface RankingTileProps {
+ }
+ 
+ export function RankingTile({ ranking, className, historySamples }: RankingTileProps) {
++  const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
+   const toneClass = toneClasses(ranking.tone);
+   const entries = rankingEntries(ranking, historySamples);
+   const max = entries.reduce((m, e) => Math.max(m, e.value), 0);
+@@ -37,6 +44,12 @@ export function RankingTile({ ranking, className, historySamples }: RankingTileP
+         description={ranking.description}
+         badgeClass={toneClass.badge}
+       />
++      {full && entries.length === 0 && (
++        <p className={cn('flex items-center gap-2 text-[13px]', toneClass.muted)}>
++          <Inbox aria-hidden="true" className="size-4 shrink-0" />
++          {t('dashboard.noData', 'No data')}
++        </p>
++      )}
+       <ul className="grid gap-2.5">
+         {entries.map((entry, i) => (
+           <li
+@@ -45,13 +58,27 @@ export function RankingTile({ ranking, className, historySamples }: RankingTileP
+           >
+             <span className="truncate">{entry.label}</span>
+             <span className={cn('h-2 overflow-hidden rounded-full', toneClass.track)} aria-hidden="true">
+-              <span
+-                className="block h-full rounded-full"
+-                style={{
+-                  width: max > 0 ? `${(entry.value / max) * 100}%` : '0%',
+-                  backgroundColor: getChartColor(i),
+-                }}
+-              />
++              {full ? (
++                <span
++                  data-k-bar=""
++                  className="block h-full w-full rounded-full"
++                  style={
++                    {
++                      '--v': max > 0 ? entry.value / max : 0,
++                      '--r': i,
++                      backgroundColor: kurakaChartColor(i),
++                    } as CSSProperties
++                  }
++                />
++              ) : (
++                <span
++                  className="block h-full rounded-full"
++                  style={{
++                    width: max > 0 ? `${(entry.value / max) * 100}%` : '0%',
++                    backgroundColor: getChartColor(i),
++                  }}
++                />
++              )}
+             </span>
+             <span className={cn('text-right tabular-nums', toneClass.muted)}>{formatValue(entry.value, format)}</span>
+           </li>
+diff --git a/src/features/dashboard/components/chartColor.ts b/src/features/dashboard/components/chartColor.ts
+new file mode 100644
+index 0000000..a850df7
+--- /dev/null
++++ b/src/features/dashboard/components/chartColor.ts
+@@ -0,0 +1,6 @@
++/** Kuraka "full" style series colors: the accent first, then the secondary, then the rest of the palette. */
++const FULL_ORDER = ['var(--chart-2)', 'var(--chart-1)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'] as const;
++
++export function kurakaChartColor(index: number): string {
++  return FULL_ORDER[index % FULL_ORDER.length];
++}
+diff --git a/src/styles/kuraka-dashboard.css b/src/styles/kuraka-dashboard.css
+index 4d97fa5..9bfdaa1 100644
+--- a/src/styles/kuraka-dashboard.css
++++ b/src/styles/kuraka-dashboard.css
+@@ -85,4 +85,18 @@
+     animation: k-draw var(--duration-draw) var(--ease-out) backwards;
+     animation-delay: calc(var(--i, 0) * var(--stagger) + var(--duration-base));
+   }
++
++  /* Ranking bars grow with scaleX, staggered; new data transitions. */
++  [data-k-bar] {
++    transform-origin: left center;
++    transform: scaleX(var(--v, 0));
++    transition: transform var(--duration-slow) var(--ease-out);
++    animation: k-grow-x var(--duration-slow) var(--ease-out) backwards;
++    animation-delay: calc(var(--r, 0) * var(--stagger) + var(--duration-slow));
++  }
++
++  /* Refresh: the icon spins while loading. */
++  [data-k-refresh] .animate-spin {
++    animation: k-spin var(--duration-spin) linear infinite;
++  }
+ }

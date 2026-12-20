@@ -1,0 +1,225 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 18:57:55 -0500
+Subject: [PATCH] feat(style): add Kuraka component styles
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Shared controls follow the Kuraka full design.
+Kuraka-Adds-Es: Los controles compartidos siguen el diseño Kuraka completo.
+Kuraka-Missing-En: Shared controls retain their Stalwart styles.
+Kuraka-Missing-Es: Los controles compartidos conservan el estilo de Stalwart.
+---
+ src/components/ui/badge.tsx      |   2 +-
+ src/index.css                    |   1 +
+ src/styles/kuraka-components.css | 174 +++++++++++++++++++++++++++++++
+ 3 files changed, 176 insertions(+), 1 deletion(-)
+ create mode 100644 src/styles/kuraka-components.css
+
+diff --git a/src/components/ui/badge.tsx b/src/components/ui/badge.tsx
+index 278c343..1f1d7c4 100644
+--- a/src/components/ui/badge.tsx
++++ b/src/components/ui/badge.tsx
+@@ -29,7 +29,7 @@ const badgeVariants = cva(
+ export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+ 
+ function Badge({ className, variant, ...props }: BadgeProps) {
+-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
++  return <div data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />;
+ }
+ 
+ export { Badge, badgeVariants };
+diff --git a/src/index.css b/src/index.css
+index d5e65e5..7f0a87d 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -11,6 +11,7 @@
+ @import 'tw-animate-css';
+ @import './styles/motion.css';
+ @import './styles/kuraka-tokens.css';
++@import './styles/kuraka-components.css';
+ 
+ @custom-variant dark (&:where(.dark, .dark *));
+ 
+diff --git a/src/styles/kuraka-components.css b/src/styles/kuraka-components.css
+new file mode 100644
+index 0000000..59e1268
+--- /dev/null
++++ b/src/styles/kuraka-components.css
+@@ -0,0 +1,174 @@
++:root[data-kuraka-style='full'] {
++  :is([data-slot='card'], .tile) {
++    border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-panel);
++    box-shadow: none;
++  }
++
++  .shadow-primary {
++    --tw-shadow: 0 0 #0000;
++  }
++
++  .popover-surface,
++  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='tooltip-content']) {
++    border-radius: var(--k-radius-panel);
++    box-shadow: var(--k-shadow-float);
++    border: 1px solid var(--color-border);
++  }
++
++  [data-slot='tooltip-content'] {
++    border-radius: var(--k-radius-ctl);
++  }
++
++  [data-slot='button'] {
++    border-radius: var(--k-radius-ctl);
++    transition: transform var(--duration-fast) var(--ease-out);
++  }
++
++  [data-slot='button']:active:not(:disabled, [aria-disabled='true']) {
++    transform: scale(var(--press));
++  }
++
++  [data-slot='button'].shadow-tile {
++    border: 1px solid var(--color-border);
++  }
++
++  [data-slot='button'].bg-card:hover:not(:disabled) {
++    background-color: var(--muted);
++  }
++
++  .field-surface,
++  :is([data-slot='input'], [data-slot='select-trigger']):not(.field-surface),
++  [data-slot='checkbox'][data-state='unchecked'],
++  [data-slot='switch'][data-state='unchecked'] {
++    background-color: var(--field);
++    border: 1px solid var(--color-border);
++    color: var(--foreground);
++    box-shadow: none;
++  }
++
++  :is(.field-surface, [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']) {
++    border-radius: var(--k-radius-ctl);
++  }
++
++  .field-surface {
++    transition: none;
++  }
++
++  .field-surface:is(:hover:not(:disabled), :focus-within, [aria-expanded='true']) {
++    border-color: var(--input);
++  }
++
++  [aria-invalid='true']:is(.field-surface, [data-slot='input'], [data-slot='select-trigger']) {
++    border-color: var(--destructive);
++  }
++
++  :is([data-slot='input'], [data-slot='textarea'])::placeholder {
++    color: var(--muted-foreground);
++    opacity: 1;
++  }
++
++  [data-slot='checkbox'] > [data-state] {
++    animation: k-chip-in var(--duration-fast) var(--ease-out);
++  }
++
++  [data-slot='switch'],
++  [data-slot='switch'] > span {
++    --tw-shadow: 0 0 #0000;
++  }
++
++  [data-slot='switch'][data-state='unchecked'] {
++    border-width: 2px;
++    border-color: var(--input);
++  }
++
++  [data-slot='switch'] > span {
++    background-color: var(--muted-foreground);
++    transition: translate var(--duration-base) var(--ease-out);
++  }
++
++  [data-slot='switch'][data-state='checked'] > span {
++    background-color: var(--primary-foreground);
++  }
++
++  [data-slot='tabs-list'] {
++    height: 40px;
++    gap: 4px;
++    padding: 0;
++    border-radius: 0;
++    background-color: transparent;
++    box-shadow: inset 0 -1px 0 var(--color-border);
++  }
++
++  [data-slot='tabs-trigger'] {
++    position: relative;
++    height: 100%;
++    padding-inline: 12px;
++    border-radius: 0;
++    background-color: transparent;
++    transition: none;
++  }
++
++  [data-slot='tabs-trigger'][data-state='active'] {
++    background-color: transparent;
++    color: var(--brand-text);
++  }
++
++  [data-slot='tabs-trigger']::after {
++    content: '';
++    position: absolute;
++    inset-inline: 0;
++    bottom: 0;
++    height: 2px;
++    background-color: var(--brand-text);
++    transform: scaleX(0);
++    transition: transform var(--duration-base) var(--ease-out);
++  }
++
++  [data-slot='tabs-trigger'][data-state='active']::after {
++    transform: scaleX(1);
++  }
++
++  [data-slot='table-scroller'] thead th {
++    font-size: 13px;
++    font-weight: 600;
++    letter-spacing: 0;
++    text-transform: none;
++  }
++
++  [data-slot='table-scroller'] tbody tr {
++    transition: none;
++  }
++
++  [data-slot='badge'] {
++    border-radius: var(--k-radius-ctl);
++  }
++
++  :is(
++    [data-slot='dropdown-menu-item'],
++    [data-slot='dropdown-menu-sub-trigger'],
++    [data-slot='dropdown-menu-checkbox-item'],
++    [data-slot='dropdown-menu-radio-item'],
++    [data-slot='select-item']
++  ) {
++    border-radius: var(--k-radius-ctl);
++    transition: none;
++  }
++
++  :is([data-slot='dropdown-menu-separator'], [data-slot='select-separator']) {
++    background-color: var(--color-border);
++  }
++
++  :is([data-slot='dropdown-menu-separator'], [data-slot='select-separator']) +
++  :is([data-slot='dropdown-menu-separator'], [data-slot='select-separator']) {
++    display: none;
++  }
++
++  [data-slot='select-trigger'] > svg:last-child {
++    transition: rotate var(--duration-base) var(--ease-out);
++  }
++
++  [data-slot='select-trigger'][aria-expanded='true'] > svg:last-child {
++    rotate: 180deg;
++  }
++}

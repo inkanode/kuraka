@@ -1,0 +1,293 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:34:55 -0500
+Subject: [PATCH] feat(style): Kuraka form motion
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Forms get the Kuraka motion: field focus, sliding switches, folding sections, chips that come in and go out, an unsaved-changes notice that rises and a Save button that shows it is busy.
+Kuraka-Adds-Es: Los formularios tienen el movimiento de Kuraka: foco de campos, interruptores que se deslizan, secciones que se pliegan, etiquetas que entran y salen, un aviso de cambios sin guardar que sube y un botón Guardar que indica que está ocupado.
+Kuraka-Missing-En: Forms change without animation.
+Kuraka-Missing-Es: Los formularios cambian sin animación.
+---
+ src/components/forms/DynamicForm.tsx          |  11 +-
+ src/components/forms/FormSections.tsx         |  15 ++-
+ .../forms/widgets/RemovablePill.tsx           |  26 ++++-
+ src/index.css                                 |   1 +
+ src/styles/kuraka-forms.css                   | 102 ++++++++++++++++++
+ 5 files changed, 146 insertions(+), 9 deletions(-)
+ create mode 100644 src/styles/kuraka-forms.css
+
+diff --git a/src/components/forms/DynamicForm.tsx b/src/components/forms/DynamicForm.tsx
+index 29c69ee..150705c 100644
+--- a/src/components/forms/DynamicForm.tsx
++++ b/src/components/forms/DynamicForm.tsx
+@@ -7,7 +7,7 @@
+ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+ import { flushSync } from 'react-dom';
+ import { useTranslation } from 'react-i18next';
+-import { ArrowLeft, Check, Loader2, RefreshCw, Trash2 } from 'lucide-react';
++import { ArrowLeft, Check, Loader2, PencilLine, RefreshCw, Trash2 } from 'lucide-react';
+ import { Button } from '@/components/ui/button';
+ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+ import { FloatingActionBar, FloatingActionDivider, FloatingActionDot } from '@/components/common/FloatingActionBar';
+@@ -20,6 +20,7 @@ import { FormProvider } from '@/components/forms/FormProvider';
+ import { EnclosingSchemaContext } from '@/components/forms/formContext';
+ import { FormSections } from '@/components/forms/FormSections';
+ import { UnsavedChangesDialog } from '@/components/forms/UnsavedChangesDialog';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { formFieldLabels } from '@/components/forms/formLogic';
+ import { useDynamicForm, type DynamicFormModel, type DynamicFormOptions } from '@/components/forms/useDynamicForm';
+ import type { FormProviderProps } from '@/extensions/types';
+@@ -226,6 +227,7 @@ export function DynamicForm({
+   );
+   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+   const [pendingInput, setPendingInput] = useState(false);
++  const kuraka = useKurakaStyle() === 'full';
+   const title = useFormTitle(model);
+   const sectionPrefix = useId();
+   const sectionId = (key: string) => `${sectionPrefix}-section-${key.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+@@ -458,12 +460,14 @@ export function DynamicForm({
+           )}
+           {showEditActions && !readOnly && (
+             <span
++              data-k-notice={kuraka || undefined}
++              data-on={(kuraka && hasChanges) || undefined}
+               className={cn(
+                 'flex items-center gap-2 px-2 text-[13px] text-ink-muted max-sm:hidden',
+-                !hasChanges && 'invisible',
++                !hasChanges && !kuraka && 'invisible',
+               )}
+             >
+-              <FloatingActionDot />
++              <FloatingActionDot icon={PencilLine} />
+               {t('form.unsavedChangesLabel', 'Unsaved changes')}
+             </span>
+           )}
+@@ -479,6 +483,7 @@ export function DynamicForm({
+               className="shadow-none"
+               onClick={save}
+               disabled={saving || (!isCreate && !hasChanges)}
++              aria-busy={(kuraka && saving) || undefined}
+             >
+               {saving ? (
+                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+diff --git a/src/components/forms/FormSections.tsx b/src/components/forms/FormSections.tsx
+index d2255e2..d7608ca 100644
+--- a/src/components/forms/FormSections.tsx
++++ b/src/components/forms/FormSections.tsx
+@@ -8,6 +8,8 @@ import { useId, type ReactNode } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { ChevronRight } from 'lucide-react';
+ import { FieldRow } from '@/components/forms/FieldRow';
++import { KurakaCollapse } from '@/components/common/KurakaCollapse';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { VariantSelect } from '@/components/forms/VariantSelect';
+ import { EnclosingValueContext, FieldErrorsContext, FormValuesContext } from '@/components/forms/formContext';
+ import type { EmbeddedVariant } from '@/lib/embeddedSchema';
+@@ -121,6 +123,7 @@ interface FormSectionCardProps {
+ 
+ export function FormSectionCard({ id, title, sectionKey, collapse, children }: FormSectionCardProps) {
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
+   const bodyId = useId();
+   const toggleable = collapse !== undefined && sectionKey !== undefined;
+   const open = !toggleable || collapse.isOpen(sectionKey);
+@@ -153,9 +156,15 @@ export function FormSectionCard({ id, title, sectionKey, collapse, children }: F
+         ) : (
+           <h2 className="section-title pb-1 pt-5">{title}</h2>
+         ))}
+-      <div id={bodyId} hidden={!open} className={cn('divide-y divide-border', !title && 'pt-1')}>
+-        {children}
+-      </div>
++      {full ? (
++        <KurakaCollapse id={bodyId} open={open}>
++          <div className={cn('divide-y divide-border', !title && 'pt-1')}>{children}</div>
++        </KurakaCollapse>
++      ) : (
++        <div id={bodyId} hidden={!open} className={cn('divide-y divide-border', !title && 'pt-1')}>
++          {children}
++        </div>
++      )}
+     </section>
+   );
+ }
+diff --git a/src/components/forms/widgets/RemovablePill.tsx b/src/components/forms/widgets/RemovablePill.tsx
+index fbdd1d1..cda58f4 100644
+--- a/src/components/forms/widgets/RemovablePill.tsx
++++ b/src/components/forms/widgets/RemovablePill.tsx
+@@ -4,11 +4,13 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
+-import type { ReactNode } from 'react';
++import { useEffect, useRef, useState, type ReactNode } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { X } from 'lucide-react';
+ import { Badge } from '@/components/ui/badge';
+ import { cn } from '@/lib/utils';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
++import { cssMs, motionOff } from '@/lib/kurakaMotion';
+ 
+ interface RemovablePillProps {
+   label: string;
+@@ -19,8 +21,26 @@ interface RemovablePillProps {
+ 
+ export function RemovablePill({ label, onRemove, removeDisabled, children }: RemovablePillProps) {
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
++  const [leaving, setLeaving] = useState(false);
++  const timer = useRef<number | undefined>(undefined);
++  useEffect(() => () => window.clearTimeout(timer.current), []);
++
++  // Kuraka full style: the chip plays its exit, then it is removed.
++  const remove = () => {
++    if (!onRemove) return;
++    if (!full || motionOff()) {
++      onRemove();
++      return;
++    }
++    setLeaving(true);
++    timer.current = window.setTimeout(onRemove, cssMs('--duration-fast'));
++  };
++
+   return (
+     <Badge
++      data-k-chip={full ? '' : undefined}
++      data-k-leaving={leaving || undefined}
+       variant="secondary"
+       className={cn('h-7 min-w-0 max-w-full gap-1 text-[13px] font-medium', onRemove ? 'pl-3 pr-1' : 'px-3')}
+     >
+@@ -30,8 +50,8 @@ export function RemovablePill({ label, onRemove, removeDisabled, children }: Rem
+       {onRemove && (
+         <button
+           type="button"
+-          onClick={onRemove}
+-          disabled={removeDisabled}
++          onClick={remove}
++          disabled={removeDisabled || leaving}
+           aria-label={t('field.removeItem', 'Remove {{name}}', { name: label })}
+           className="grid size-5 shrink-0 place-items-center rounded-full bg-card text-muted-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+         >
+diff --git a/src/index.css b/src/index.css
+index 5d6497f..9d982e9 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -14,6 +14,7 @@
+ @import './styles/kuraka-components.css';
+ @import './styles/kuraka-layout.css';
+ @import './styles/kuraka-lists.css';
++@import './styles/kuraka-forms.css';
+ @import './styles/kuraka-dashboard.css';
+ 
+ @custom-variant dark (&:where(.dark, .dark *));
+diff --git a/src/styles/kuraka-forms.css b/src/styles/kuraka-forms.css
+new file mode 100644
+index 0000000..1b8c561
+--- /dev/null
++++ b/src/styles/kuraka-forms.css
+@@ -0,0 +1,102 @@
++/*
++ * Kuraka "full" style (A): forms: fields, switches, folding sections, chips, the unsaved-changes
++ * notice and the Save button's busy state.
++ * Gated on :root[data-kuraka-style='full']; durations and curves come from motion.css tokens.
++ * Fields keep the theme background, the border var(--color-border) and AA text; never grey fills.
++ */
++
++:root[data-kuraka-style='full'] {
++  /* Fields: focus moves the border to the ring color and draws a 2 px outline. */
++  [data-slot='textarea'] {
++    background-color: var(--field);
++    border: 1px solid var(--color-border);
++    color: var(--foreground);
++    box-shadow: none;
++  }
++
++  :is(.field-surface, [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']) {
++    transition-property: border-color, background-color, outline-color;
++    transition-duration: var(--duration-fast);
++    transition-timing-function: var(--ease-out);
++  }
++
++  :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):focus-visible,
++  .field-surface:focus-within {
++    border-color: var(--ring);
++    outline: 2px solid var(--ring);
++    outline-offset: 1px;
++    box-shadow: none;
++  }
++
++  .field-surface :focus-visible {
++    outline: none;
++  }
++
++  /* Switches: the thumb slides (translate) and the track changes color. */
++  [data-slot='switch'] {
++    transition-property: background-color, border-color;
++    transition-duration: var(--duration-base);
++    transition-timing-function: var(--ease-out);
++  }
++
++  [data-slot='switch'] > span {
++    transition-property: translate, background-color;
++    transition-duration: var(--duration-base);
++    transition-timing-function: var(--ease-out);
++  }
++
++  /* Sections fold with grid-template-rows; the chevron turns. */
++  [data-section] h2 button > svg {
++    transition-duration: var(--duration-base);
++    transition-timing-function: var(--ease-out);
++  }
++
++  /* Chips come in and go out with a small scale. */
++  [data-k-chip] {
++    border: 1px solid var(--color-border);
++    background-color: var(--field);
++    color: var(--foreground);
++    animation: k-chip-in var(--duration-fast) var(--ease-out) backwards;
++  }
++
++  [data-k-chip][data-k-leaving] {
++    animation: k-chip-out var(--duration-fast) var(--ease-out) both;
++  }
++
++  /* The unsaved-changes notice rises into the form bar. */
++  [data-k-notice] {
++    transition:
++      opacity var(--duration-base) var(--ease-out),
++      translate var(--duration-base) var(--ease-out),
++      visibility 0s linear var(--duration-base);
++  }
++
++  [data-k-notice]:not([data-on]) {
++    visibility: hidden;
++    opacity: 0;
++    translate: 0 var(--shift);
++  }
++
++  [data-k-notice][data-on] {
++    visibility: visible;
++    opacity: 1;
++    translate: 0 0;
++    transition-delay: 0s;
++  }
++
++  [data-k-notice][data-on] svg {
++    animation: k-pulse var(--duration-draw) var(--ease-in-out) 2;
++  }
++
++  /* Save (and any button with aria-busy): dimmed, spinner at the spin token. */
++  [data-slot='button'][aria-busy='true'] {
++    opacity: 0.6;
++    cursor: progress;
++    pointer-events: none;
++  }
++
++  [data-slot='button'][aria-busy='true'] .animate-spin {
++    animation-duration: var(--duration-spin);
++    animation-timing-function: linear;
++  }
++}

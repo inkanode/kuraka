@@ -1,0 +1,320 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:18:01 -0500
+Subject: [PATCH] feat(style): Kuraka dashboard tabs, count-up cards and
+ sparklines
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Dashboard tabs have a sliding indicator, cards enter staggered with counting numbers, and sparklines draw themselves.
+Kuraka-Adds-Es: Las pestañas del Resumen tienen un indicador deslizante, las tarjetas entran escalonadas con cifras que cuentan y las minigráficas se dibujan.
+Kuraka-Missing-En: The dashboard shows its cards and numbers without animation.
+Kuraka-Missing-Es: El Resumen muestra sus tarjetas y cifras sin animación.
+---
+ .../dashboard/components/DashboardView.tsx    | 16 +++-
+ .../dashboard/components/HeadlineTile.tsx     | 18 +++-
+ .../dashboard/components/Sparkline.tsx        | 31 +++++++
+ .../dashboard/components/StatCard.tsx         | 10 ++-
+ src/hooks/useCountUp.ts                       |  2 +-
+ src/index.css                                 |  1 +
+ src/styles/kuraka-dashboard.css               | 88 +++++++++++++++++++
+ 7 files changed, 160 insertions(+), 6 deletions(-)
+ create mode 100644 src/features/dashboard/components/Sparkline.tsx
+ create mode 100644 src/styles/kuraka-dashboard.css
+
+diff --git a/src/features/dashboard/components/DashboardView.tsx b/src/features/dashboard/components/DashboardView.tsx
+index 70ba99a..e8033b3 100644
+--- a/src/features/dashboard/components/DashboardView.tsx
++++ b/src/features/dashboard/components/DashboardView.tsx
+@@ -32,6 +32,8 @@ import { NodeSelector } from './NodeSelector';
+ import { HeadlineTile } from './HeadlineTile';
+ import { RankingTile } from './RankingTile';
+ import { cn } from '@/lib/utils';
++import { SlidingIndicator } from '@/components/common/SlidingIndicator';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ 
+ const EMPTY_METRICS: Metric[] = [];
+ const EMPTY_ITEMS: DashboardItem[] = [];
+@@ -70,6 +72,7 @@ interface DashboardViewProps {
+ export function DashboardView({ dashboardId, section }: DashboardViewProps) {
+   const { t } = useTranslation();
+   const navigate = useNavigate();
++  const full = useKurakaStyle() === 'full';
+   const schema = useSchemaStore((s) => s.schema);
+   const period = useDashboardStore((s) => s.period);
+   const nodeId = useDashboardStore((s) => s.nodeId);
+@@ -141,12 +144,16 @@ export function DashboardView({ dashboardId, section }: DashboardViewProps) {
+             value={dashboardId}
+             onValueChange={(id) => navigate(`/${section}/Dashboard/${id}`)}
+           >
+-            <TabsList className="max-w-full justify-start overflow-x-auto">
++            <TabsList
++              className={cn('max-w-full justify-start overflow-x-auto', full && 'relative')}
++              data-k-tabs={full || undefined}
++            >
+               {dashboards.map((d) => (
+                 <TabsTrigger key={d.id} value={d.id}>
+                   {d.label}
+                 </TabsTrigger>
+               ))}
++              {full && <SlidingIndicator axis="x" selector="[data-state='active']" watch={dashboardId} />}
+             </TabsList>
+           </Tabs>
+         )}
+@@ -179,7 +186,12 @@ export function DashboardView({ dashboardId, section }: DashboardViewProps) {
+       )}
+ 
+       {items.length > 0 && (
+-        <div className="grid grid-flow-row-dense grid-cols-12 gap-3.5 xl:grid-flow-row">
++        <div
++          data-k-grid={full || undefined}
++          data-k-own-motion={full || undefined}
++          data-loading={(full && isLoading) || undefined}
++          className="grid grid-flow-row-dense grid-cols-12 gap-3.5 xl:grid-flow-row"
++        >
+           {items.map((item, i) => {
+             const key = `${item.type}-${item.title}-${i}`;
+             const className = placementClass(item);
+diff --git a/src/features/dashboard/components/HeadlineTile.tsx b/src/features/dashboard/components/HeadlineTile.tsx
+index 07f7416..fc29ad7 100644
+--- a/src/features/dashboard/components/HeadlineTile.tsx
++++ b/src/features/dashboard/components/HeadlineTile.tsx
+@@ -5,7 +5,10 @@
+  */
+ 
+ import { useTranslation } from 'react-i18next';
++import { Inbox } from 'lucide-react';
+ import { Card } from '@/components/ui/card';
++import { useCountUp } from '@/hooks/useCountUp';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { formatPercent } from '@/lib/format';
+ import { cn } from '@/lib/utils';
+ import type { Headline, Placement } from '../types/schema';
+@@ -24,6 +27,8 @@ export function HeadlineTile({ headline, className, historySamples }: HeadlineTi
+   const { t } = useTranslation();
+   const toneClass = toneClasses(headline.tone);
+   const ratio = headlineRatio(headline, historySamples);
++  const full = useKurakaStyle() === 'full';
++  const counted = useCountUp(ratio === null ? null : ratio * 100, full);
+ 
+   return (
+     <Card
+@@ -36,7 +41,18 @@ export function HeadlineTile({ headline, className, historySamples }: HeadlineTi
+         data-slot="headline-value"
+         className="font-display text-[2.75rem] font-[750] leading-none tracking-[-0.035em] tabular-nums"
+       >
+-        {ratio === null ? t('dashboard.noData', 'No data') : formatPercent(ratio * 100)}
++        {ratio === null ? (
++          full ? (
++            <span className="inline-flex items-center gap-2 text-[1.5rem] font-semibold text-muted-foreground">
++              <Inbox aria-hidden="true" className="size-6 shrink-0" />
++              {t('dashboard.noData', 'No data')}
++            </span>
++          ) : (
++            t('dashboard.noData', 'No data')
++          )
++        ) : (
++          formatPercent(counted ?? ratio * 100)
++        )}
+       </div>
+       {headline.description && (
+         <p className={cn('text-[13px] leading-relaxed', toneClass.muted)}>{headline.description}</p>
+diff --git a/src/features/dashboard/components/Sparkline.tsx b/src/features/dashboard/components/Sparkline.tsx
+new file mode 100644
+index 0000000..8ea7189
+--- /dev/null
++++ b/src/features/dashboard/components/Sparkline.tsx
+@@ -0,0 +1,31 @@
++const WIDTH = 120;
++const HEIGHT = 36;
++const PAD = 2;
++
++/** Kuraka "full" style sparkline: a polyline drawn with stroke-dashoffset (pathLength=1). Styles in styles/kuraka-dashboard.css. */
++export function Sparkline({ values }: { values: number[] }) {
++  if (values.length < 2) return null;
++  const min = Math.min(...values);
++  const max = Math.max(...values);
++  const span = max - min;
++  const points = values
++    .map((value, i) => {
++      const x = PAD + (i * (WIDTH - 2 * PAD)) / (values.length - 1);
++      const y = span === 0 ? HEIGHT / 2 : HEIGHT - PAD - ((value - min) / span) * (HEIGHT - 2 * PAD);
++      return `${x.toFixed(2)},${y.toFixed(2)}`;
++    })
++    .join(' ');
++
++  return (
++    <svg
++      key={points}
++      aria-hidden="true"
++      className="k-spark ml-auto"
++      width={WIDTH}
++      height={HEIGHT}
++      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
++    >
++      <polyline points={points} pathLength={1} />
++    </svg>
++  );
++}
+diff --git a/src/features/dashboard/components/StatCard.tsx b/src/features/dashboard/components/StatCard.tsx
+index cc11518..e788f93 100644
+--- a/src/features/dashboard/components/StatCard.tsx
++++ b/src/features/dashboard/components/StatCard.tsx
+@@ -18,7 +18,10 @@ import { useLiveMetricsStore } from '../stores/liveMetricsStore';
+ import { getChartColor } from '@/components/ui/chart';
+ import { formatPercent } from '@/lib/format';
+ import { cn } from '@/lib/utils';
++import { useCountUp } from '@/hooks/useCountUp';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { toneClasses } from './tone';
++import { Sparkline } from './Sparkline';
+ 
+ function DeltaBadge({
+   pct,
+@@ -61,6 +64,7 @@ interface StatCardProps {
+ 
+ export function StatCard({ card, className, historySamples, historyWindow }: StatCardProps) {
+   const toneClass = toneClasses(card.tone);
++  const full = useKurakaStyle() === 'full';
+   const liveSnapshot = useLiveMetricsStore((s) => s.snapshot);
+ 
+   const value = useMemo(() => {
+@@ -71,7 +75,8 @@ export function StatCard({ card, className, historySamples, historyWindow }: Sta
+     return cardValue(card, historySamples);
+   }, [card, liveSnapshot, historySamples]);
+ 
+-  const formattedValue = formatValue(value, card.format);
++  const counted = useCountUp(value, full && card.source === 'history');
++  const formattedValue = formatValue(counted ?? value, card.format);
+ 
+   const { from, to } = historyWindow;
+ 
+@@ -118,7 +123,8 @@ export function StatCard({ card, className, historySamples, historyWindow }: Sta
+               className={toneClass.sentiment[deltaSentiment(delta.direction, card.polarity)]}
+             />
+           )}
+-          {sparkline && (
++          {sparkline && full && <Sparkline values={sparkline.map((point) => point.v)} />}
++          {sparkline && !full && (
+             <LineChart
+               className="ml-auto"
+               width={120}
+diff --git a/src/hooks/useCountUp.ts b/src/hooks/useCountUp.ts
+index 6c1f6b3..4a3a867 100644
+--- a/src/hooks/useCountUp.ts
++++ b/src/hooks/useCountUp.ts
+@@ -33,5 +33,5 @@ export function useCountUp(target: number | null, enabled = true): number | null
+   }, [active, target]);
+ 
+   if (!active || prefersReducedMotion()) return target;
+-  return value;
++  return Number.isInteger(target) ? Math.round(value) : value;
+ }
+diff --git a/src/index.css b/src/index.css
+index bea708e..7d328ae 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -13,6 +13,7 @@
+ @import './styles/kuraka-tokens.css';
+ @import './styles/kuraka-components.css';
+ @import './styles/kuraka-layout.css';
++@import './styles/kuraka-dashboard.css';
+ 
+ @custom-variant dark (&:where(.dark, .dark *));
+ 
+diff --git a/src/styles/kuraka-dashboard.css b/src/styles/kuraka-dashboard.css
+new file mode 100644
+index 0000000..4d97fa5
+--- /dev/null
++++ b/src/styles/kuraka-dashboard.css
+@@ -0,0 +1,88 @@
++/*
++ * Kuraka "full" style (A): dashboard. Tabs, cards, sparklines, area chart, ranking bars and the refresh state.
++ * Gated on :root[data-kuraka-style='full']; durations and curves come from motion.css tokens.
++ */
++
++:root[data-kuraka-style='full'] {
++  /* The sliding indicator replaces the per-trigger underline. */
++  [data-k-tabs] [data-slot='tabs-trigger']::after {
++    display: none;
++  }
++
++  [data-k-tabs] [data-slot='tabs-trigger'] {
++    transition: color var(--duration-fast) var(--ease-out);
++  }
++
++  /* Cards enter staggered; --i is the card's place. */
++  [data-k-grid] > * {
++    animation: k-rise var(--duration-slow) var(--ease-out) backwards;
++    animation-delay: calc(var(--i, 0) * var(--stagger));
++    transition: opacity var(--duration-base) var(--ease-out);
++  }
++
++  [data-k-grid] > :nth-child(2) {
++    --i: 1;
++  }
++
++  [data-k-grid] > :nth-child(3) {
++    --i: 2;
++  }
++
++  [data-k-grid] > :nth-child(4) {
++    --i: 3;
++  }
++
++  [data-k-grid] > :nth-child(5) {
++    --i: 4;
++  }
++
++  [data-k-grid] > :nth-child(6) {
++    --i: 5;
++  }
++
++  [data-k-grid] > :nth-child(7) {
++    --i: 6;
++  }
++
++  [data-k-grid] > :nth-child(8) {
++    --i: 7;
++  }
++
++  [data-k-grid] > :nth-child(9) {
++    --i: 8;
++  }
++
++  [data-k-grid] > :nth-child(10) {
++    --i: 9;
++  }
++
++  [data-k-grid] > :nth-child(11) {
++    --i: 10;
++  }
++
++  [data-k-grid] > :nth-child(12) {
++    --i: 11;
++  }
++
++  /* Refreshing: the cards dim until the data arrives. */
++  [data-k-grid][data-loading] > * {
++    opacity: 0.5;
++  }
++
++  /* Sparklines are drawn with stroke-dashoffset. */
++  .k-spark {
++    display: block;
++    flex: none;
++  }
++
++  .k-spark polyline {
++    fill: none;
++    stroke: var(--chart-2);
++    stroke-width: 2;
++    stroke-linecap: round;
++    stroke-linejoin: round;
++    stroke-dasharray: 1 2;
++    animation: k-draw var(--duration-draw) var(--ease-out) backwards;
++    animation-delay: calc(var(--i, 0) * var(--stagger) + var(--duration-base));
++  }
++}

@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:15:16 -0500
+Subject: [PATCH] feat(style): Kuraka motion helpers and count-up hook
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Numbers count up and scripted motion follows the Kuraka motion tokens.
+Kuraka-Adds-Es: Las cifras cuentan y el movimiento con script sigue los tokens de movimiento de Kuraka.
+Kuraka-Missing-En: Numbers appear without counting up.
+Kuraka-Missing-Es: Las cifras aparecen sin contar.
+---
+ src/hooks/useCountUp.ts | 37 +++++++++++++++++++++++++++++++++++++
+ src/lib/kurakaMotion.ts | 22 ++++++++++++++++++++++
+ 2 files changed, 59 insertions(+)
+ create mode 100644 src/hooks/useCountUp.ts
+ create mode 100644 src/lib/kurakaMotion.ts
+
+diff --git a/src/hooks/useCountUp.ts b/src/hooks/useCountUp.ts
+new file mode 100644
+index 0000000..6c1f6b3
+--- /dev/null
++++ b/src/hooks/useCountUp.ts
+@@ -0,0 +1,37 @@
++import { useEffect, useRef, useState } from 'react';
++import { cssMs, easeOutCubic, prefersReducedMotion } from '@/lib/kurakaMotion';
++
++/**
++ * The value on screen while it counts from the previous value to `target`
++ * (--duration-draw, ease-out cubic). Returns `target` as it is when disabled,
++ * when it is not a number, and under prefers-reduced-motion (or tokens at 0 ms).
++ */
++export function useCountUp(target: number | null, enabled = true): number | null {
++  const [value, setValue] = useState(0);
++  const shown = useRef(0);
++  const active = enabled && target !== null && Number.isFinite(target);
++
++  useEffect(() => {
++    if (!active || target === null) return;
++    const duration = cssMs('--duration-draw');
++    const from = shown.current;
++    if (duration <= 0 || from === target) {
++      shown.current = target;
++      setValue(target);
++      return;
++    }
++    const start = performance.now();
++    let frame = 0;
++    const step = (now: number) => {
++      const progress = Math.min(1, (now - start) / duration);
++      shown.current = progress < 1 ? from + (target - from) * easeOutCubic(progress) : target;
++      setValue(shown.current);
++      if (progress < 1) frame = requestAnimationFrame(step);
++    };
++    frame = requestAnimationFrame(step);
++    return () => cancelAnimationFrame(frame);
++  }, [active, target]);
++
++  if (!active || prefersReducedMotion()) return target;
++  return value;
++}
+diff --git a/src/lib/kurakaMotion.ts b/src/lib/kurakaMotion.ts
+new file mode 100644
+index 0000000..1fed905
+--- /dev/null
++++ b/src/lib/kurakaMotion.ts
+@@ -0,0 +1,22 @@
++/** Motion helpers for the Kuraka "full" style. Durations come from the tokens in styles/motion.css. */
++
++export function prefersReducedMotion(): boolean {
++  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
++}
++
++/** A duration token (e.g. '--duration-draw') in milliseconds; 0 when it is missing or set to 0. */
++export function cssMs(token: string): number {
++  const raw = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
++  const value = parseFloat(raw);
++  if (!Number.isFinite(value)) return 0;
++  return raw.endsWith('ms') ? value : raw.endsWith('s') ? value * 1000 : value;
++}
++
++/** True when scripted motion (count-up, drawing, exits) must be skipped. */
++export function motionOff(): boolean {
++  return prefersReducedMotion() || cssMs('--duration-base') <= 0;
++}
++
++export function easeOutCubic(p: number): number {
++  return 1 - Math.pow(1 - p, 3);
++}

@@ -1,0 +1,379 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:16:50 -0500
+Subject: [PATCH] feat(style): Kuraka top bar, screen transitions and login
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: The top bar and login follow the Kuraka design, and screens fade and rise on every route change.
+Kuraka-Adds-Es: La barra superior y el acceso siguen el diseño Kuraka, y las pantallas aparecen con fundido y subida en cada cambio de ruta.
+Kuraka-Missing-En: The top bar and login keep their Stalwart look and screens change without animation.
+Kuraka-Missing-Es: La barra superior y el acceso conservan el aspecto de Stalwart y las pantallas cambian sin animación.
+---
+ src/components/layout/MainContent.tsx    |   6 +-
+ src/components/layout/TopBar.tsx         |  15 ++-
+ src/components/layout/ViewTransition.tsx |  35 +++++++
+ src/pages/LoginPage.tsx                  |  41 +++++++-
+ src/styles/kuraka-layout.css             | 124 +++++++++++++++++++++++
+ 5 files changed, 213 insertions(+), 8 deletions(-)
+ create mode 100644 src/components/layout/ViewTransition.tsx
+
+diff --git a/src/components/layout/MainContent.tsx b/src/components/layout/MainContent.tsx
+index 2e66902..f56992f 100644
+--- a/src/components/layout/MainContent.tsx
++++ b/src/components/layout/MainContent.tsx
+@@ -15,6 +15,8 @@ import { DynamicList } from '@/components/lists/DynamicList';
+ import { DynamicForm } from '@/components/forms/DynamicForm';
+ import { DynamicViewPage } from '@/components/views/DynamicViewPage';
+ import { LoadingFallback } from '@/components/common/LoadingFallback';
++import { ViewTransition } from '@/components/layout/ViewTransition';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ 
+ interface MainContentProps {
+   viewName?: string;
+@@ -42,6 +44,7 @@ export function MainContent({ viewName, id, section = '' }: MainContentProps) {
+   const permissions = usePermissionCheckers();
+   const location = useLocation();
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
+   const page = resolvePage(schema, viewName, id, permissions);
+ 
+   let content: ReactNode;
+@@ -81,9 +84,10 @@ export function MainContent({ viewName, id, section = '' }: MainContentProps) {
+     }
+   }
+ 
+-  return (
++  const view = (
+     <ErrorBoundary resetKey={location.pathname}>
+       <Suspense fallback={<LoadingFallback />}>{content}</Suspense>
+     </ErrorBoundary>
+   );
++  return full ? <ViewTransition routeKey={location.pathname}>{view}</ViewTransition> : view;
+ }
+diff --git a/src/components/layout/TopBar.tsx b/src/components/layout/TopBar.tsx
+index 7d1ed66..e2d89c1 100644
+--- a/src/components/layout/TopBar.tsx
++++ b/src/components/layout/TopBar.tsx
+@@ -52,6 +52,7 @@ export function TopBar() {
+   const { layouts: navigableLayouts, landingPath } = useLayoutNavigation();
+   const [upsellOpen, setUpsellOpen] = useState(false);
+   const [paletteOpen, setPaletteOpen] = useState(false);
++  const [themeSwapped, setThemeSwapped] = useState(false);
+   const showAll = showAllViews();
+ 
+   useEffect(() => {
+@@ -66,7 +67,7 @@ export function TopBar() {
+   }, []);
+ 
+   return (
+-    <header className="sticky top-0 z-40 flex h-16 items-center gap-4 bg-background/80 px-4 backdrop-blur-xl backdrop-saturate-150 sm:px-5">
++    <header data-k="topbar" className="sticky top-0 z-40 flex h-16 items-center gap-4 bg-background/80 px-4 backdrop-blur-xl backdrop-saturate-150 sm:px-5">
+       <Button
+         variant="ghost"
+         size="icon"
+@@ -94,6 +95,7 @@ export function TopBar() {
+         <button
+           type="button"
+           onClick={() => setPaletteOpen(true)}
++          data-k="search"
+           className="flex h-10 w-full max-w-md items-center gap-2.5 rounded-full bg-card pl-4 pr-2 text-sm text-dim shadow-tile transition-shadow duration-200 hover:shadow-lift"
+         >
+           <Search aria-hidden="true" className="h-4 w-4" />
+@@ -122,7 +124,16 @@ export function TopBar() {
+ 
+         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+ 
+-        <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label={t('toggleTheme', 'Toggle theme')}>
++        <Button
++          variant="ghost"
++          size="icon"
++          onClick={() => {
++            setThemeSwapped(true);
++            toggleTheme();
++          }}
++          data-k-swap={themeSwapped || undefined}
++          aria-label={t('toggleTheme', 'Toggle theme')}
++        >
+           {theme === 'light' ? (
+             <Moon aria-hidden="true" className="h-4 w-4" />
+           ) : (
+diff --git a/src/components/layout/ViewTransition.tsx b/src/components/layout/ViewTransition.tsx
+new file mode 100644
+index 0000000..d1b16d7
+--- /dev/null
++++ b/src/components/layout/ViewTransition.tsx
+@@ -0,0 +1,35 @@
++import { useEffect, useState, type ReactNode } from 'react';
++import { cssMs, prefersReducedMotion } from '@/lib/kurakaMotion';
++
++interface ViewTransitionProps {
++  routeKey: string;
++  children: ReactNode;
++}
++
++/**
++ * Kuraka "full" style: when the route changes the old screen plays its exit (--duration-fast),
++ * then the new one enters (--duration-slow, children staggered). Styles in styles/kuraka-layout.css.
++ * Under prefers-reduced-motion the new screen replaces the old one at once.
++ */
++export function ViewTransition({ routeKey, children }: ViewTransitionProps) {
++  const [shown, setShown] = useState({ key: routeKey, node: children });
++  const leaving = shown.key !== routeKey;
++
++  // Keep the screen on display in step with the live one until the route changes.
++  if (!leaving && shown.node !== children) setShown({ key: routeKey, node: children });
++  if (leaving && prefersReducedMotion()) setShown({ key: routeKey, node: children });
++
++  useEffect(() => {
++    if (!leaving) return;
++    // The screen set here may be a render behind; the line above corrects it on the next render.
++    const timer = window.setTimeout(() => setShown({ key: routeKey, node: children }), cssMs('--duration-fast'));
++    return () => window.clearTimeout(timer);
++    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new `children` must not restart the exit
++  }, [leaving, routeKey]);
++
++  return (
++    <div key={shown.key} data-k-view={leaving ? 'out' : 'in'}>
++      {leaving ? shown.node : children}
++    </div>
++  );
++}
+diff --git a/src/pages/LoginPage.tsx b/src/pages/LoginPage.tsx
+index 6308317..6fb4d00 100644
+--- a/src/pages/LoginPage.tsx
++++ b/src/pages/LoginPage.tsx
+@@ -7,13 +7,15 @@
+ import { type FormEvent, useState } from 'react';
+ import { useLocation, useSearchParams } from 'react-router-dom';
+ import { useTranslation } from 'react-i18next';
+-import { ArrowRight, Loader2 } from 'lucide-react';
++import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
+ 
+ import Logo from '@/components/common/Logo';
+ import { PoweredBy } from '@/components/common/PoweredBy';
+ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+ import { Button } from '@/components/ui/button';
+ import { Input } from '@/components/ui/input';
++import { KurakaCollapse } from '@/components/common/KurakaCollapse';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { startAuthFlow } from '@/services/auth/oauth';
+ import { errorMessage } from '@/lib/jmapErrors';
+ import { LOGIN_HINT_PARAM, parseLoginHint } from '@/lib/loginHint';
+@@ -28,6 +30,10 @@ export default function LoginPage() {
+   const [username, setUsername] = useState(hint);
+   const [error, setError] = useState<string | null>(null);
+   const [loading, setLoading] = useState(false);
++  const full = useKurakaStyle() === 'full';
++  const [shaking, setShaking] = useState(false);
++  const [lastError, setLastError] = useState('');
++  if (error && error !== lastError) setLastError(error);
+   const sessionExpired = useAuthStore((s) => s.sessionExpired);
+ 
+   useDocumentTitle(t('login.title', 'Sign in'));
+@@ -44,6 +50,7 @@ export default function LoginPage() {
+       await startAuthFlow(trimmed, originalPath);
+     } catch (err) {
+       setError(errorMessage(err, t('login.error', 'An unexpected error occurred')));
++      setShaking(true);
+       setLoading(false);
+     }
+   }
+@@ -51,15 +58,23 @@ export default function LoginPage() {
+   return (
+     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-10">
+       <div
++        data-k="login-glow"
+         className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-[radial-gradient(48rem_22rem_at_50%_-4rem,var(--highlight),transparent_72%)]"
+         aria-hidden="true"
+       />
+-      <div className="tile relative w-full max-w-[400px] px-7 pb-8 pt-9 sm:px-9">
++      <div
++        data-k="login-tile"
++        data-k-shake={shaking || undefined}
++        onAnimationEnd={(e) => {
++          if (e.target === e.currentTarget) setShaking(false);
++        }}
++        className="tile relative w-full max-w-[400px] px-7 pb-8 pt-9 sm:px-9"
++      >
+         <div className="flex justify-center text-foreground">
+           <Logo />
+         </div>
+ 
+-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
++        <form onSubmit={handleSubmit} data-k="login-form" className="mt-8 space-y-5">
+           <div className="space-y-1.5 text-center">
+             <h1 className="page-title">{t('login.title', 'Sign in')}</h1>
+             <p className="text-sm text-muted-foreground">{t('login.prompt', 'Enter your account name to continue')}</p>
+@@ -75,10 +90,19 @@ export default function LoginPage() {
+             onChange={(e) => setUsername(e.target.value)}
+             disabled={loading}
+             aria-label={t('login.prompt', 'Enter your account name to continue')}
++            aria-invalid={full && error ? true : undefined}
+             className="h-11 rounded-full px-5"
+           />
+ 
+-          {error && (
++          {full && (
++            <KurakaCollapse open={!!error}>
++              <p role="alert" className="flex items-center gap-2 pt-0.5 text-sm text-destructive">
++                <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
++                <span>{lastError}</span>
++              </p>
++            </KurakaCollapse>
++          )}
++          {!full && error && (
+             <p className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive" role="alert">
+               {error}
+             </p>
+@@ -89,7 +113,14 @@ export default function LoginPage() {
+             </p>
+           )}
+ 
+-          <Button type="submit" size="lg" className="w-full" autoFocus={!!hint} disabled={loading || !username.trim()}>
++          <Button
++            type="submit"
++            size="lg"
++            className="w-full"
++            autoFocus={!!hint}
++            disabled={loading || !username.trim()}
++            aria-busy={full && loading ? true : undefined}
++          >
+             {loading ? (
+               <Loader2 className="animate-spin" />
+             ) : (
+diff --git a/src/styles/kuraka-layout.css b/src/styles/kuraka-layout.css
+index eb2399f..fa2b3d6 100644
+--- a/src/styles/kuraka-layout.css
++++ b/src/styles/kuraka-layout.css
+@@ -97,4 +97,128 @@
+   #app-sidebar [role='group'] button[aria-pressed='true'] {
+     border: 1px solid var(--color-border);
+   }
++
++  /* Top bar. */
++  [data-k='topbar'] {
++    gap: 24px;
++    border-bottom: 1px solid var(--color-border);
++    animation: k-fade-in var(--duration-slow) var(--ease-out) backwards;
++  }
++
++  [data-k='search'] {
++    border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-ctl);
++    transition:
++      background-color var(--duration-fast) var(--ease-out),
++      transform var(--duration-fast) var(--ease-out);
++  }
++
++  [data-k='search']:hover {
++    background-color: var(--muted);
++  }
++
++  [data-k='search']:active {
++    transform: scale(var(--press));
++  }
++
++  [data-k='search'] kbd {
++    border-radius: var(--k-radius-ctl);
++  }
++
++  [data-k-swap] svg {
++    animation: k-theme-icon var(--duration-slow) var(--ease-out);
++  }
++
++  /* Screen change: the old screen leaves, the new one rises with its children staggered. */
++  [data-k-view='out'] {
++    animation: k-view-leave var(--duration-fast) var(--ease-out) both;
++    pointer-events: none;
++  }
++
++  [data-k-view='in'] > :not(:only-child, dialog, [data-k-own-motion]),
++  [data-k-view='in'] > :only-child > :not(dialog, [data-k-own-motion]) {
++    animation: k-rise var(--duration-slow) var(--ease-out) backwards;
++    animation-delay: calc(var(--i, 0) * var(--stagger));
++  }
++
++  [data-k-view='in'] > :nth-child(2),
++  [data-k-view='in'] > :only-child > :nth-child(2) {
++    --i: 1;
++  }
++
++  [data-k-view='in'] > :nth-child(3),
++  [data-k-view='in'] > :only-child > :nth-child(3) {
++    --i: 2;
++  }
++
++  [data-k-view='in'] > :nth-child(4),
++  [data-k-view='in'] > :only-child > :nth-child(4) {
++    --i: 3;
++  }
++
++  [data-k-view='in'] > :nth-child(5),
++  [data-k-view='in'] > :only-child > :nth-child(5) {
++    --i: 4;
++  }
++
++  [data-k-view='in'] > :nth-child(6),
++  [data-k-view='in'] > :only-child > :nth-child(6) {
++    --i: 5;
++  }
++
++  [data-k-view='in'] > :nth-child(7),
++  [data-k-view='in'] > :only-child > :nth-child(7) {
++    --i: 6;
++  }
++
++  /* Login: A composition, flat, the card enters once. */
++  [data-k='login-glow'] {
++    display: none;
++  }
++
++  [data-k='login-tile'] {
++    padding-inline: 16px;
++    border: 0;
++    background-color: transparent;
++    animation: k-rise var(--duration-slow) var(--ease-out) backwards;
++  }
++
++  [data-k='login-tile'][data-k-shake] {
++    animation: k-shake var(--duration-slow) var(--ease-in-out);
++  }
++
++  [data-k='login-form'] {
++    margin-top: 40px;
++  }
++
++  [data-k='login-form'] > :first-child {
++    text-align: left;
++  }
++
++  [data-k='login-form'] h1 {
++    font-size: 34px;
++    line-height: 1.1;
++    letter-spacing: -0.03em;
++  }
++
++  [data-k='login-form'] [data-slot='input'] {
++    padding-inline: 12px;
++  }
++
++  [data-k='login-form'] button[type='submit'] > svg:last-child {
++    transition: translate var(--duration-fast) var(--ease-out);
++  }
++
++  [data-k='login-form'] button[type='submit']:hover:not(:disabled) > svg:last-child {
++    translate: 3px 0;
++  }
++
++  [data-k='login-form'] button[type='submit'][aria-busy='true'] {
++    opacity: 0.6;
++    cursor: progress;
++  }
++
++  [data-k='login-form'] .animate-spin {
++    animation-duration: var(--duration-spin);
++  }
+ }

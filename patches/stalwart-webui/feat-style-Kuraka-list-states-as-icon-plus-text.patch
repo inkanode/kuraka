@@ -1,0 +1,248 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:33:50 -0500
+Subject: [PATCH] feat(style): Kuraka list states as icon plus text
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: List loading, empty and error states, deleted references and colored status values show a Lucide icon with text, never a colored dot or fill.
+Kuraka-Adds-Es: Los estados de carga, vacío y error de las listas, las referencias eliminadas y los estados con color muestran un icono de Lucide con texto, nunca un punto ni un relleno de color.
+Kuraka-Missing-En: List states keep the upstream look (colored badges).
+Kuraka-Missing-Es: Los estados de las listas conservan el aspecto de upstream (etiquetas de color).
+---
+ src/components/lists/ListCell.tsx   | 55 +++++++++++++++++++++++++--
+ src/components/lists/ListStates.tsx | 58 +++++++++++++++++++++++++----
+ src/styles/kuraka-lists.css         | 27 ++++++++++++++
+ 3 files changed, 128 insertions(+), 12 deletions(-)
+
+diff --git a/src/components/lists/ListCell.tsx b/src/components/lists/ListCell.tsx
+index 8a6943e..1186444 100644
+--- a/src/components/lists/ListCell.tsx
++++ b/src/components/lists/ListCell.tsx
+@@ -5,11 +5,13 @@
+  */
+ 
+ import { useTranslation } from 'react-i18next';
+-import { Loader2 } from 'lucide-react';
++import { CircleAlert, CircleCheck, Clock, Info, Loader2, Unlink } from 'lucide-react';
+ import { FieldValue, VariantValue } from '@/components/values/FieldValue';
+ import { EmptyValue } from '@/components/values/ScalarValues';
+ import { useDisplayName } from '@/data/objectOptions';
+ import { columnRenderer } from '@/extensions/listCells';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
++import { getEnumVariant } from '@/lib/schemaResolver';
+ import type { Field, Schema } from '@/types/schema';
+ import { scalarText } from './listQuery';
+ 
+@@ -21,23 +23,68 @@ interface ListCellProps {
+   value: unknown;
+ }
+ 
+-function ReferenceCell({ schema, objectName, id }: { schema: Schema; objectName: string; id: string }) {
++/** Kuraka full style: a state is a Lucide icon plus its text, never a colored dot or a colored fill. */
++function StateIcon({ name, label }: { name: string; label: string }) {
++  const text = (name + ' ' + label).toLowerCase();
++  const className = 'h-4 w-4 shrink-0';
++  if (/error|fail|reject|bounce|denied|invalid|expired|dead|cancel/.test(text)) {
++    return <CircleAlert className={className} aria-hidden />;
++  }
++  if (/success|deliver|accept|complete|done|enabled|active|ok\b|valid|confirmed/.test(text)) {
++    return <CircleCheck className={className} aria-hidden />;
++  }
++  if (/pending|queue|wait|retry|schedul|defer|delay|temporar|progress/.test(text)) {
++    return <Clock className={className} aria-hidden />;
++  }
++  return <Info className={className} aria-hidden />;
++}
++
++function StateCell({ name, label, explanation }: { name: string; label: string; explanation?: string }) {
++  return (
++    <span data-k="state" className="inline-flex items-center gap-1.5 text-sm" title={explanation || undefined}>
++      <StateIcon name={name} label={label} />
++      {label}
++    </span>
++  );
++}
++
++function ReferenceCell({
++  schema,
++  objectName,
++  id,
++  full,
++}: {
++  schema: Schema;
++  objectName: string;
++  id: string;
++  full: boolean;
++}) {
+   const { t } = useTranslation();
+   const { label, loading, error } = useDisplayName(objectName, id, schema);
+   if (loading) return <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />;
+   if (label || error) return <>{label ?? id}</>;
+   return (
+-    <span className="italic text-muted-foreground" title={id} data-slot="deleted-reference">
++    <span
++      className={full ? 'inline-flex items-center gap-1.5 text-muted-foreground' : 'italic text-muted-foreground'}
++      title={id}
++      data-slot="deleted-reference"
++    >
++      {full && <Unlink className="h-4 w-4 shrink-0" aria-hidden />}
+       {t('list.deletedReference', 'Deleted')}
+     </span>
+   );
+ }
+ 
+ export function ListCell({ schema, objectName, column, field, value }: ListCellProps) {
++  const full = useKurakaStyle() === 'full';
+   const render = columnRenderer(schema, objectName, column);
+   if (render) return render({ schema, value });
+   if (field?.type.type === 'objectId' && typeof value === 'string' && value) {
+-    return <ReferenceCell schema={schema} objectName={field.type.objectName} id={value} />;
++    return <ReferenceCell schema={schema} objectName={field.type.objectName} id={value} full={full} />;
++  }
++  if (full && field?.type.type === 'enum' && typeof value === 'string') {
++    const variant = getEnumVariant(schema, field.type.enumName, value);
++    if (variant?.color) return <StateCell name={value} label={variant.label} explanation={variant.explanation} />;
+   }
+   if (field) return <FieldValue schema={schema} type={field.type} value={value} variant="compact" />;
+   if (column === '@type' && typeof value === 'string' && value) {
+diff --git a/src/components/lists/ListStates.tsx b/src/components/lists/ListStates.tsx
+index a823aa0..40d1102 100644
+--- a/src/components/lists/ListStates.tsx
++++ b/src/components/lists/ListStates.tsx
+@@ -6,29 +6,65 @@
+ 
+ import type { ReactNode } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import { Loader2, X } from 'lucide-react';
++import { CircleAlert, Info, Inbox, Loader2, X } from 'lucide-react';
+ 
+ import { Button } from '@/components/ui/button';
++import { KurakaAppear } from '@/components/common/KurakaCollapse';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ 
+ export function ListSpinner({ className }: { className?: string }) {
+   const { t } = useTranslation();
++  const full = useKurakaStyle() === 'full';
+   return (
+-    <div role="status" className={className ?? 'flex items-center justify-center p-8'}>
++    <div
++      role="status"
++      data-k={full ? 'list-state' : undefined}
++      className={className ?? 'flex items-center justify-center p-8'}
++    >
+       <Loader2 className="h-6 w-6 animate-spin text-brand-text" aria-hidden />
+-      <span className="sr-only">{t('common.loading', 'Loading...')}</span>
++      <span className={full ? 'ml-2.5 text-sm text-muted-foreground' : 'sr-only'}>
++        {t('common.loading', 'Loading...')}
++      </span>
+     </div>
+   );
+ }
+ 
+ export function ListMessage({ children }: { children: ReactNode }) {
+-  return <div className="rounded-2xl bg-muted p-10 text-center text-muted-foreground">{children}</div>;
++  const full = useKurakaStyle() === 'full';
++  return (
++    <div
++      data-k={full ? 'list-message' : undefined}
++      className="rounded-2xl bg-muted p-10 text-center text-muted-foreground"
++    >
++      {full ? (
++        <span className="inline-flex items-center justify-center gap-2">
++          <Info className="h-4 w-4 shrink-0" aria-hidden />
++          {children}
++        </span>
++      ) : (
++        children
++      )}
++    </div>
++  );
+ }
+ 
+ export function ListTableMessage({ colSpan, children }: { colSpan: number; children: ReactNode }) {
++  const full = useKurakaStyle() === 'full';
+   return (
+     <tr>
+-      <td colSpan={colSpan} className="border-t border-border px-3 py-12 text-center text-muted-foreground">
+-        {children}
++      <td
++        colSpan={colSpan}
++        data-k={full ? 'list-state' : undefined}
++        className="border-t border-border px-3 py-12 text-center text-muted-foreground"
++      >
++        {full ? (
++          <span className="inline-flex items-center justify-center gap-2 text-sm">
++            <Inbox className="h-5 w-5 shrink-0" aria-hidden />
++            {children}
++          </span>
++        ) : (
++          children
++        )}
+       </td>
+     </tr>
+   );
+@@ -46,12 +82,17 @@ export function ListError({
+   onDismiss?: () => void;
+ }) {
+   const { t } = useTranslation();
+-  return (
++  const full = useKurakaStyle() === 'full';
++  const alert = (
+     <div
+       role="alert"
++      data-k={full ? 'list-error' : undefined}
+       className="flex items-start justify-between gap-3 rounded-xl bg-destructive-soft p-4 text-sm text-destructive"
+     >
+-      <span className="whitespace-pre-line">{message}</span>
++      <span className="flex min-w-0 items-start gap-2">
++        {full && <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
++        <span className="whitespace-pre-line">{message}</span>
++      </span>
+       <div className="flex shrink-0 items-center gap-1">
+         {onRetry && (
+           <Button
+@@ -77,4 +118,5 @@ export function ListError({
+       </div>
+     </div>
+   );
++  return full ? <KurakaAppear>{alert}</KurakaAppear> : alert;
+ }
+diff --git a/src/styles/kuraka-lists.css b/src/styles/kuraka-lists.css
+index 4bc345d..adc5a5f 100644
+--- a/src/styles/kuraka-lists.css
++++ b/src/styles/kuraka-lists.css
+@@ -75,4 +75,31 @@
+   [data-slot='table-scroller'] tbody tr[data-k-flash] > :is(td, th) {
+     animation: k-flash var(--duration-slow) var(--ease-out);
+   }
++
++  /* States are an icon plus text (ListStates, ListCell); never a colored dot or fill. */
++  [data-k='list-state'] {
++    color: var(--muted-foreground);
++    animation: k-fade-in var(--duration-base) var(--ease-out) backwards;
++  }
++
++  [data-k='list-state'] .animate-spin {
++    animation-duration: var(--duration-spin);
++    animation-timing-function: linear;
++  }
++
++  [data-k='list-message'] {
++    border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-panel);
++    background-color: transparent;
++    animation: k-fade-in var(--duration-base) var(--ease-out) backwards;
++  }
++
++  [data-k='list-error'] {
++    border: 1px solid color-mix(in srgb, var(--destructive) 40%, transparent);
++    border-radius: var(--k-radius-ctl);
++  }
++
++  [data-k='state'] {
++    color: var(--foreground);
++  }
+ }

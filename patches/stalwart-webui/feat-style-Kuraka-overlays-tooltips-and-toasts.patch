@@ -1,0 +1,259 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:36:18 -0500
+Subject: [PATCH] feat(style): Kuraka overlays, tooltips and toasts
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Dialogs, menus, select lists, popovers and tooltips fade in and out with the Kuraka motion, tooltips use the theme surface, and toasts carry an icon, rise in and play their exit before they leave.
+Kuraka-Adds-Es: Los diálogos, menús, listas desplegables, ventanas emergentes y tooltips aparecen y desaparecen con el movimiento de Kuraka, los tooltips usan la superficie del tema y los avisos llevan un icono, suben al entrar y reproducen su salida antes de irse.
+Kuraka-Missing-En: Dialogs, menus, tooltips and toasts keep the upstream look and animation.
+Kuraka-Missing-Es: Los diálogos, menús, tooltips y avisos conservan el aspecto y la animación de upstream.
+---
+ src/components/ui/toaster.tsx  |  35 +++++--
+ src/index.css                  |   1 +
+ src/styles/kuraka-overlays.css | 164 +++++++++++++++++++++++++++++++++
+ 3 files changed, 194 insertions(+), 6 deletions(-)
+ create mode 100644 src/styles/kuraka-overlays.css
+
+diff --git a/src/components/ui/toaster.tsx b/src/components/ui/toaster.tsx
+index 8bc0953..dc6c1ae 100644
+--- a/src/components/ui/toaster.tsx
++++ b/src/components/ui/toaster.tsx
+@@ -4,23 +4,46 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
++import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { Toast, ToastClose, ToastDescription, ToastTitle, ToastViewport } from '@/components/ui/toast';
+-import { useToast } from '@/hooks/use-toast';
++import { useToast, type ToastVariant } from '@/hooks/use-toast';
++
++/** Kuraka full style: a toast says what it is with a Lucide icon, not a colored dot. */
++function ToastIcon({ variant }: { variant?: ToastVariant }) {
++  const className = 'mt-0.5 h-4 w-4 shrink-0';
++  if (variant === 'success') return <CircleCheck className={className} aria-hidden />;
++  if (variant === 'destructive') return <CircleAlert className={className} aria-hidden />;
++  if (variant === 'warning') return <TriangleAlert className={className} aria-hidden />;
++  return <Info className={className} aria-hidden />;
++}
+ 
+ export function Toaster() {
+   const { toasts } = useToast();
++  const full = useKurakaStyle() === 'full';
+ 
+-  const visibleToasts = toasts.filter((t) => t.open !== false);
++  // Kuraka full style keeps a dismissed toast until its exit has played; use-toast removes it after that.
++  const visibleToasts = full ? toasts : toasts.filter((t) => t.open !== false);
+ 
+   return (
+     <ToastViewport>
+       {visibleToasts.map(function ({ id, title, description, variant, open, onOpenChange, ...props }) {
+         return (
+           <Toast key={id} variant={variant} open={open} onOpenChange={onOpenChange} {...props}>
+-            <div className="grid gap-1">
+-              {title && <ToastTitle>{title}</ToastTitle>}
+-              {description && <ToastDescription>{description}</ToastDescription>}
+-            </div>
++            {full ? (
++              <div className="flex min-w-0 items-start gap-2.5">
++                <ToastIcon variant={variant} />
++                <div className="grid gap-1">
++                  {title && <ToastTitle>{title}</ToastTitle>}
++                  {description && <ToastDescription>{description}</ToastDescription>}
++                </div>
++              </div>
++            ) : (
++              <div className="grid gap-1">
++                {title && <ToastTitle>{title}</ToastTitle>}
++                {description && <ToastDescription>{description}</ToastDescription>}
++              </div>
++            )}
+             <ToastClose onClick={() => onOpenChange?.(false)} />
+           </Toast>
+         );
+diff --git a/src/index.css b/src/index.css
+index 9d982e9..24fe94d 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -15,6 +15,7 @@
+ @import './styles/kuraka-layout.css';
+ @import './styles/kuraka-lists.css';
+ @import './styles/kuraka-forms.css';
++@import './styles/kuraka-overlays.css';
+ @import './styles/kuraka-dashboard.css';
+ 
+ @custom-variant dark (&:where(.dark, .dark *));
+diff --git a/src/styles/kuraka-overlays.css b/src/styles/kuraka-overlays.css
+new file mode 100644
+index 0000000..0b9d6cb
+--- /dev/null
++++ b/src/styles/kuraka-overlays.css
+@@ -0,0 +1,164 @@
++/*
++ * Kuraka "full" style (A): overlays: dialogs, menus, select lists, popovers, tooltips and toasts.
++ * Enter: a transition from @starting-style (display and overlay are discrete, transition-behavior:
++ * allow-discrete); exit: a keyframe animation, which Radix waits for before it removes the element.
++ * Native <dialog> and [popover] get the same treatment, including ::backdrop.
++ * Gated on :root[data-kuraka-style='full']; durations and curves come from motion.css tokens.
++ */
++
++@keyframes k-pop-out {
++  to {
++    opacity: 0;
++    scale: 0.97;
++  }
++}
++
++@keyframes k-fade-out {
++  to {
++    opacity: 0;
++  }
++}
++
++:root[data-kuraka-style='full'] {
++  /* Menus, select lists, popovers and tooltips: fast, from the side they open on. */
++  :is(
++      [data-slot='select-content'],
++      [data-slot='dropdown-menu-content'],
++      [data-slot='dropdown-menu-sub-content'],
++      [data-slot='popover-content'],
++      [data-slot='tooltip-content'],
++      [popover]
++    ) {
++    transform-origin: var(--radix-popper-transform-origin, center);
++  }
++
++  :is(
++      [data-slot='select-content'],
++      [data-slot='dropdown-menu-content'],
++      [data-slot='dropdown-menu-sub-content'],
++      [data-slot='popover-content'],
++      [data-slot='tooltip-content']
++    )[data-state]:not([data-state='closed']),
++  [popover]:popover-open {
++    animation: none;
++    transition-property: opacity, scale, display, overlay;
++    transition-duration: var(--duration-fast);
++    transition-timing-function: var(--ease-out);
++    transition-behavior: normal, normal, allow-discrete, allow-discrete;
++  }
++
++  :is(
++      [data-slot='select-content'],
++      [data-slot='dropdown-menu-content'],
++      [data-slot='dropdown-menu-sub-content'],
++      [data-slot='popover-content'],
++      [data-slot='tooltip-content']
++    )[data-state='closed'] {
++    animation: k-pop-out var(--duration-fast) var(--ease-out) both;
++    pointer-events: none;
++  }
++
++  [popover]:not(:popover-open) {
++    opacity: 0;
++    scale: 0.97;
++  }
++
++  /* Dialogs: base duration; the backdrop (the overlay element, or ::backdrop) fades. */
++  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'])[data-state='open'] {
++    animation: none;
++    transition-property: opacity, scale, display, overlay;
++    transition-duration: var(--duration-base);
++    transition-timing-function: var(--ease-out);
++    transition-behavior: normal, normal, allow-discrete, allow-discrete;
++  }
++
++  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'])[data-state='closed'] {
++    animation: k-pop-out var(--duration-base) var(--ease-out) both;
++  }
++
++  :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'])[data-state='closed'] {
++    animation: k-fade-out var(--duration-base) var(--ease-out) both;
++  }
++
++  dialog {
++    opacity: 0;
++    scale: 0.97;
++    transition-property: opacity, scale, display, overlay;
++    transition-duration: var(--duration-base);
++    transition-timing-function: var(--ease-out);
++    transition-behavior: normal, normal, allow-discrete, allow-discrete;
++  }
++
++  dialog[open] {
++    opacity: 1;
++    scale: 1;
++  }
++
++  dialog::backdrop {
++    background-color: var(--overlay);
++    opacity: 0;
++    transition-property: opacity, display, overlay;
++    transition-duration: var(--duration-base);
++    transition-timing-function: var(--ease-out);
++    transition-behavior: normal, allow-discrete, allow-discrete;
++  }
++
++  dialog[open]::backdrop {
++    opacity: 1;
++  }
++
++  /* Surfaces follow the theme: tooltips are never inverted. */
++  [data-slot='tooltip-content'] {
++    background-color: var(--popover);
++    color: var(--popover-foreground);
++    border: 1px solid var(--color-border);
++    box-shadow: var(--k-shadow-float);
++  }
++
++  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
++    background-color: var(--popover);
++    color: var(--popover-foreground);
++  }
++
++  :is([data-slot='select-item'], [data-slot='dropdown-menu-radio-item'], [data-slot='dropdown-menu-checkbox-item'])[data-state='checked'] {
++    font-weight: 600;
++  }
++
++  /* Toasts rise 16 px and, when they go, play their exit before they leave the DOM. */
++  [data-slot='toast'] {
++    border-radius: var(--k-radius-panel);
++    box-shadow: var(--k-shadow-float);
++    transition: none;
++  }
++
++  [data-slot='toast'][data-state='open'] {
++    animation: k-toast-in var(--duration-base) var(--ease-out) backwards;
++  }
++
++  [data-slot='toast'][data-state='closed'] {
++    animation: k-toast-out var(--duration-base) var(--ease-out) both;
++    pointer-events: none;
++  }
++}
++
++@starting-style {
++  :root[data-kuraka-style='full']
++    :is(
++      [data-slot='select-content'],
++      [data-slot='dropdown-menu-content'],
++      [data-slot='dropdown-menu-sub-content'],
++      [data-slot='popover-content'],
++      [data-slot='tooltip-content']
++    )[data-state]:not([data-state='closed']),
++  :root[data-kuraka-style='full'] [popover]:popover-open,
++  :root[data-kuraka-style='full'] :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'])[data-state='open'],
++  :root[data-kuraka-style='full'] dialog[open] {
++    opacity: 0;
++    scale: 0.97;
++  }
++
++  :root[data-kuraka-style='full'] :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'])[data-state='open'],
++  :root[data-kuraka-style='full'] dialog[open]::backdrop {
++    opacity: 0;
++  }
++}

@@ -1,0 +1,310 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:15:57 -0500
+Subject: [PATCH] feat(style): Kuraka flat sidebar with sliding indicator and
+ folding groups
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: The sidebar is flat, with a sliding route indicator and groups that fold smoothly.
+Kuraka-Adds-Es: La barra lateral es plana, con un indicador de ruta deslizante y grupos que se pliegan con suavidad.
+Kuraka-Missing-En: The sidebar keeps its Stalwart look and groups open without animation.
+Kuraka-Missing-Es: La barra lateral conserva el aspecto de Stalwart y los grupos se abren sin animación.
+---
+ src/components/common/KurakaCollapse.tsx   |  21 +++++
+ src/components/common/SlidingIndicator.tsx |  59 ++++++++++++
+ src/components/layout/Sidebar.tsx          |  36 +++++++-
+ src/index.css                              |   1 +
+ src/styles/kuraka-layout.css               | 100 +++++++++++++++++++++
+ 5 files changed, 216 insertions(+), 1 deletion(-)
+ create mode 100644 src/components/common/KurakaCollapse.tsx
+ create mode 100644 src/components/common/SlidingIndicator.tsx
+ create mode 100644 src/styles/kuraka-layout.css
+
+diff --git a/src/components/common/KurakaCollapse.tsx b/src/components/common/KurakaCollapse.tsx
+new file mode 100644
+index 0000000..aadc9ab
+--- /dev/null
++++ b/src/components/common/KurakaCollapse.tsx
+@@ -0,0 +1,21 @@
++import type { ReactNode } from 'react';
++import { cn } from '@/lib/utils';
++
++interface KurakaCollapseProps {
++  id?: string;
++  open: boolean;
++  className?: string;
++  children: ReactNode;
++}
++
++/**
++ * Kuraka "full" style: content that folds with grid-template-rows (no height measuring).
++ * Closed content stays mounted but hidden, so the fold can be animated both ways.
++ */
++export function KurakaCollapse({ id, open, className, children }: KurakaCollapseProps) {
++  return (
++    <div id={id} data-open={open || undefined} className={cn('k-collapse', className)}>
++      <div className="k-collapse-in">{children}</div>
++    </div>
++  );
++}
+diff --git a/src/components/common/SlidingIndicator.tsx b/src/components/common/SlidingIndicator.tsx
+new file mode 100644
+index 0000000..66daadf
+--- /dev/null
++++ b/src/components/common/SlidingIndicator.tsx
+@@ -0,0 +1,59 @@
++import { useEffect, useRef } from 'react';
++import { cn } from '@/lib/utils';
++
++interface SlidingIndicatorProps {
++  /** 'y' is the 3 px bar of the sidebar, 'x' the underline of the tabs. */
++  axis: 'x' | 'y';
++  /** CSS selector of the active item inside the parent element. */
++  selector: string;
++  /** Anything that changes when the active item changes. */
++  watch: unknown;
++}
++
++/**
++ * Kuraka "full" style: a bar that slides (translate + scale) to the active item of its parent.
++ * The parent must be positioned. Styles live in styles/kuraka-layout.css.
++ */
++export function SlidingIndicator({ axis, selector, watch }: SlidingIndicatorProps) {
++  const ref = useRef<HTMLSpanElement>(null);
++
++  useEffect(() => {
++    const el = ref.current;
++    const host = el?.parentElement;
++    if (!el || !host) return;
++
++    const measure = (follow: boolean) => {
++      const active = host.querySelector<HTMLElement>(selector);
++      if (!active) {
++        delete el.dataset.on;
++        return;
++      }
++      const h = host.getBoundingClientRect();
++      const a = active.getBoundingClientRect();
++      if (axis === 'x') {
++        el.style.setProperty('--x', `${a.left - h.left + host.scrollLeft}px`);
++        el.style.setProperty('--w', String(a.width));
++      } else {
++        el.style.setProperty('--y', `${a.top - h.top + host.scrollTop}px`);
++        el.style.setProperty('--h', String(a.height));
++      }
++      if (follow) el.dataset.follow = '';
++      else delete el.dataset.follow;
++      el.dataset.on = '';
++    };
++
++    measure(false);
++    const ready = requestAnimationFrame(() => {
++      el.dataset.ready = '';
++    });
++    const observer = new ResizeObserver(() => measure(true));
++    observer.observe(host);
++    void document.fonts?.ready.then(() => measure(true));
++    return () => {
++      cancelAnimationFrame(ready);
++      observer.disconnect();
++    };
++  }, [axis, selector, watch]);
++
++  return <span ref={ref} aria-hidden="true" className={cn('k-ind', axis === 'x' ? 'k-ind-x' : 'k-ind-y')} />;
++}
+diff --git a/src/components/layout/Sidebar.tsx b/src/components/layout/Sidebar.tsx
+index d8a6d5a..4b680d4 100644
+--- a/src/components/layout/Sidebar.tsx
++++ b/src/components/layout/Sidebar.tsx
+@@ -14,6 +14,9 @@ import { DynamicIcon } from '@/components/common/DynamicIcon';
+ import { PoweredBy } from '@/components/common/PoweredBy';
+ import { EnterpriseUpsell } from '@/components/common/EnterpriseUpsell';
+ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
++import { KurakaCollapse } from '@/components/common/KurakaCollapse';
++import { SlidingIndicator } from '@/components/common/SlidingIndicator';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
+ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+ import { useUIStore } from '@/stores/uiStore';
+ import type { Layout } from '@/types/schema';
+@@ -76,6 +79,8 @@ function NavLink({ node, depth }: { node: Extract<NavNode, { kind: 'link' }>; de
+ 
+ function NavContainer({ node, depth }: { node: Extract<NavNode, { kind: 'container' }>; depth: number }) {
+   const nav = useSidebarNav();
++  const full = useKurakaStyle() === 'full';
++  const groupId = useId();
+   const containsActive = someLink(node.children, (viewName) => viewName === nav.activeViewName);
+   const [open, setOpen] = useState(containsActive);
+   const [prevContainsActive, setPrevContainsActive] = useState(containsActive);
+@@ -86,6 +91,33 @@ function NavContainer({ node, depth }: { node: Extract<NavNode, { kind: 'contain
+ 
+   if (!someLink(node.children, nav.isVisible)) return null;
+ 
++  if (full) {
++    return (
++      <div>
++        <button
++          type="button"
++          className={cn(itemClass, itemSize(depth))}
++          aria-expanded={open}
++          aria-controls={groupId}
++          data-state={open ? 'open' : 'closed'}
++          onClick={() => setOpen(!open)}
++        >
++          {node.icon && <DynamicIcon name={node.icon} className="h-4 w-4 shrink-0" />}
++          <span className="truncate">{node.name}</span>
++          <ChevronRight
++            aria-hidden="true"
++            className="ml-auto h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-200 [[data-state=open]>&]:rotate-90"
++          />
++        </button>
++        <KurakaCollapse id={groupId} open={open}>
++          <div className="my-0.5 ml-[18px] flex flex-col gap-0.5 border-l border-input pl-2">
++            <NavNodes nodes={node.children} depth={depth + 1} />
++          </div>
++        </KurakaCollapse>
++      </div>
++    );
++  }
++
+   return (
+     <Collapsible open={open} onOpenChange={setOpen}>
+       <CollapsibleTrigger asChild>
+@@ -168,6 +200,7 @@ export function Sidebar() {
+   const sidebarOpen = useUIStore((s) => s.sidebarOpen);
+   const setSidebarOpen = useUIStore((s) => s.setSidebarOpen);
+   const { layouts, isVisible, isLocked } = useLayoutNavigation();
++  const full = useKurakaStyle() === 'full';
+   const [upsellOpen, setUpsellOpen] = useState(false);
+   const lockedHintId = useId();
+ 
+@@ -206,7 +239,8 @@ export function Sidebar() {
+           {t('enterprise.featureHint', 'Enterprise feature')}
+         </span>
+         <div className="flex-1 overflow-y-auto py-2.5 [scrollbar-width:thin]">
+-          <nav aria-label={layout.name} className="flex flex-col gap-0.5 px-2.5">
++          <nav aria-label={layout.name} className={cn('flex flex-col gap-0.5 px-2.5', full && 'relative')}>
++            {full && <SlidingIndicator axis="y" selector="a[aria-current='page']" watch={nav.pathname} />}
+             <SidebarNavContext value={nav}>
+               <NavNodes nodes={nodes} depth={0} />
+             </SidebarNavContext>
+diff --git a/src/index.css b/src/index.css
+index 7f0a87d..bea708e 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -12,6 +12,7 @@
+ @import './styles/motion.css';
+ @import './styles/kuraka-tokens.css';
+ @import './styles/kuraka-components.css';
++@import './styles/kuraka-layout.css';
+ 
+ @custom-variant dark (&:where(.dark, .dark *));
+ 
+diff --git a/src/styles/kuraka-layout.css b/src/styles/kuraka-layout.css
+new file mode 100644
+index 0000000..eb2399f
+--- /dev/null
++++ b/src/styles/kuraka-layout.css
+@@ -0,0 +1,100 @@
++/*
++ * Kuraka "full" style (A): frame (sidebar, top bar, screen changes, login) and the
++ * sliding indicators and folds the frame shares with other views.
++ * Gated on :root[data-kuraka-style='full']; durations and curves come from motion.css tokens.
++ */
++
++:root[data-kuraka-style='full'] {
++  /* Sliding indicators: the sidebar bar (y) and the tab underline (x). */
++  .k-ind {
++    position: absolute;
++    left: 0;
++    top: 0;
++    background-color: var(--brand-text);
++    opacity: 0;
++    pointer-events: none;
++  }
++
++  .k-ind[data-on] {
++    opacity: 1;
++  }
++
++  .k-ind-y {
++    width: 3px;
++    height: 1px;
++    transform-origin: top left;
++    transform: translateY(var(--y, 0px)) scaleY(var(--h, 0));
++  }
++
++  .k-ind-x {
++    top: auto;
++    bottom: 0;
++    width: 1px;
++    height: 2px;
++    transform-origin: left;
++    transform: translateX(var(--x, 0px)) scaleX(var(--w, 0));
++  }
++
++  .k-ind[data-ready] {
++    transition:
++      transform var(--duration-base) var(--ease-out),
++      opacity var(--duration-fast) var(--ease-out);
++  }
++
++  .k-ind[data-ready][data-follow] {
++    transition: opacity var(--duration-fast) var(--ease-out);
++  }
++
++  /* Folds: grid-template-rows 0fr to 1fr. */
++  .k-collapse {
++    display: grid;
++    grid-template-rows: 0fr;
++    transition: grid-template-rows var(--duration-base) var(--ease-out);
++  }
++
++  .k-collapse[data-open] {
++    grid-template-rows: 1fr;
++  }
++
++  .k-collapse > .k-collapse-in {
++    display: flow-root;
++    min-height: 0;
++    overflow: hidden;
++    visibility: hidden;
++    transition: visibility 0s linear var(--duration-base);
++  }
++
++  .k-collapse[data-open] > .k-collapse-in {
++    overflow: visible;
++    visibility: visible;
++    transition:
++      overflow 0s linear var(--duration-base) allow-discrete,
++      visibility 0s;
++  }
++
++  /* Sidebar: flat, on the page background, a line at its right edge. */
++  #app-sidebar {
++    left: 0;
++    bottom: 0;
++    width: 252px;
++    border-width: 0 1px 0 0;
++    border-radius: 0;
++    background-color: var(--background);
++    animation: k-slide-in-left var(--duration-slow) var(--ease-out) backwards;
++  }
++
++  #app-sidebar nav :is(a, button) {
++    border-radius: var(--k-radius-nav);
++    transition-property: color, background-color, transform;
++    transition-duration: var(--duration-fast);
++    transition-timing-function: var(--ease-out);
++  }
++
++  #app-sidebar nav :is(a, button):active {
++    transform: scale(var(--press));
++  }
++
++  #app-sidebar [role='group'] button[aria-pressed='true'] {
++    border: 1px solid var(--color-border);
++  }
++}

@@ -1,0 +1,581 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 18:46:40 -0500
+Subject: [PATCH] feat(style): Kuraka tokens and local fonts for full style
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: The mail admin keeps Stalwart's colors and fonts.
+Kuraka-Missing-Es: La administración de correo mantiene los colores y tipos de letra de Stalwart.
+Kuraka-Adds-En: The Kuraka full design uses Kuraka's Óxido or Lapislázuli colors, Outfit and DM Mono, with a smooth color change between light and dark.
+Kuraka-Adds-Es: El diseño Kuraka completo usa los colores Óxido o Lapislázuli de Kuraka, Outfit y DM Mono, con un cambio de color suave entre claro y oscuro.
+---
+ .../kuraka-fonts}/LICENSE-dm-mono.txt         | 186 +++++-----
+ .../kuraka-fonts}/LICENSE-outfit.txt          |   0
+ src/index.css                                 |   1 +
+ src/styles/kuraka-tokens.css                  | 342 ++++++++++++++++++
+ 4 files changed, 436 insertions(+), 93 deletions(-)
+ rename {src/assets/fonts => public/kuraka-fonts}/LICENSE-dm-mono.txt (97%)
+ rename {src/assets/fonts => public/kuraka-fonts}/LICENSE-outfit.txt (100%)
+ create mode 100644 src/styles/kuraka-tokens.css
+
+diff --git a/src/assets/fonts/LICENSE-dm-mono.txt b/public/kuraka-fonts/LICENSE-dm-mono.txt
+similarity index 97%
+rename from src/assets/fonts/LICENSE-dm-mono.txt
+rename to public/kuraka-fonts/LICENSE-dm-mono.txt
+index 01450af..cbb92a4 100644
+--- a/src/assets/fonts/LICENSE-dm-mono.txt
++++ b/public/kuraka-fonts/LICENSE-dm-mono.txt
+@@ -1,93 +1,93 @@
+-Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
+-
+-This Font Software is licensed under the SIL Open Font License, Version 1.1.
+-This license is copied below, and is also available with a FAQ at:
+-http://scripts.sil.org/OFL
+-
+-
+------------------------------------------------------------
+-SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+------------------------------------------------------------
+-
+-PREAMBLE
+-The goals of the Open Font License (OFL) are to stimulate worldwide
+-development of collaborative font projects, to support the font creation
+-efforts of academic and linguistic communities, and to provide a free and
+-open framework in which fonts may be shared and improved in partnership
+-with others.
+-
+-The OFL allows the licensed fonts to be used, studied, modified and
+-redistributed freely as long as they are not sold by themselves. The
+-fonts, including any derivative works, can be bundled, embedded, 
+-redistributed and/or sold with any software provided that any reserved
+-names are not used by derivative works. The fonts and derivatives,
+-however, cannot be released under any other type of license. The
+-requirement for fonts to remain under this license does not apply
+-to any document created using the fonts or their derivatives.
+-
+-DEFINITIONS
+-"Font Software" refers to the set of files released by the Copyright
+-Holder(s) under this license and clearly marked as such. This may
+-include source files, build scripts and documentation.
+-
+-"Reserved Font Name" refers to any names specified as such after the
+-copyright statement(s).
+-
+-"Original Version" refers to the collection of Font Software components as
+-distributed by the Copyright Holder(s).
+-
+-"Modified Version" refers to any derivative made by adding to, deleting,
+-or substituting -- in part or in whole -- any of the components of the
+-Original Version, by changing formats or by porting the Font Software to a
+-new environment.
+-
+-"Author" refers to any designer, engineer, programmer, technical
+-writer or other person who contributed to the Font Software.
+-
+-PERMISSION & CONDITIONS
+-Permission is hereby granted, free of charge, to any person obtaining
+-a copy of the Font Software, to use, study, copy, merge, embed, modify,
+-redistribute, and sell modified and unmodified copies of the Font
+-Software, subject to the following conditions:
+-
+-1) Neither the Font Software nor any of its individual components,
+-in Original or Modified Versions, may be sold by itself.
+-
+-2) Original or Modified Versions of the Font Software may be bundled,
+-redistributed and/or sold with any software, provided that each copy
+-contains the above copyright notice and this license. These can be
+-included either as stand-alone text files, human-readable headers or
+-in the appropriate machine-readable metadata fields within text or
+-binary files as long as those fields can be easily viewed by the user.
+-
+-3) No Modified Version of the Font Software may use the Reserved Font
+-Name(s) unless explicit written permission is granted by the corresponding
+-Copyright Holder. This restriction only applies to the primary font name as
+-presented to the users.
+-
+-4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+-Software shall not be used to promote, endorse or advertise any
+-Modified Version, except to acknowledge the contribution(s) of the
+-Copyright Holder(s) and the Author(s) or with their explicit written
+-permission.
+-
+-5) The Font Software, modified or unmodified, in part or in whole,
+-must be distributed entirely under this license, and must not be
+-distributed under any other license. The requirement for fonts to
+-remain under this license does not apply to any document created
+-using the Font Software.
+-
+-TERMINATION
+-This license becomes null and void if any of the above conditions are
+-not met.
+-
+-DISCLAIMER
+-THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+-OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+-COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+-INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+-DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+-FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+-OTHER DEALINGS IN THE FONT SOFTWARE.
++Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
++
++This Font Software is licensed under the SIL Open Font License, Version 1.1.
++This license is copied below, and is also available with a FAQ at:
++http://scripts.sil.org/OFL
++
++
++-----------------------------------------------------------
++SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
++-----------------------------------------------------------
++
++PREAMBLE
++The goals of the Open Font License (OFL) are to stimulate worldwide
++development of collaborative font projects, to support the font creation
++efforts of academic and linguistic communities, and to provide a free and
++open framework in which fonts may be shared and improved in partnership
++with others.
++
++The OFL allows the licensed fonts to be used, studied, modified and
++redistributed freely as long as they are not sold by themselves. The
++fonts, including any derivative works, can be bundled, embedded, 
++redistributed and/or sold with any software provided that any reserved
++names are not used by derivative works. The fonts and derivatives,
++however, cannot be released under any other type of license. The
++requirement for fonts to remain under this license does not apply
++to any document created using the fonts or their derivatives.
++
++DEFINITIONS
++"Font Software" refers to the set of files released by the Copyright
++Holder(s) under this license and clearly marked as such. This may
++include source files, build scripts and documentation.
++
++"Reserved Font Name" refers to any names specified as such after the
++copyright statement(s).
++
++"Original Version" refers to the collection of Font Software components as
++distributed by the Copyright Holder(s).
++
++"Modified Version" refers to any derivative made by adding to, deleting,
++or substituting -- in part or in whole -- any of the components of the
++Original Version, by changing formats or by porting the Font Software to a
++new environment.
++
++"Author" refers to any designer, engineer, programmer, technical
++writer or other person who contributed to the Font Software.
++
++PERMISSION & CONDITIONS
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the Font Software, to use, study, copy, merge, embed, modify,
++redistribute, and sell modified and unmodified copies of the Font
++Software, subject to the following conditions:
++
++1) Neither the Font Software nor any of its individual components,
++in Original or Modified Versions, may be sold by itself.
++
++2) Original or Modified Versions of the Font Software may be bundled,
++redistributed and/or sold with any software, provided that each copy
++contains the above copyright notice and this license. These can be
++included either as stand-alone text files, human-readable headers or
++in the appropriate machine-readable metadata fields within text or
++binary files as long as those fields can be easily viewed by the user.
++
++3) No Modified Version of the Font Software may use the Reserved Font
++Name(s) unless explicit written permission is granted by the corresponding
++Copyright Holder. This restriction only applies to the primary font name as
++presented to the users.
++
++4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
++Software shall not be used to promote, endorse or advertise any
++Modified Version, except to acknowledge the contribution(s) of the
++Copyright Holder(s) and the Author(s) or with their explicit written
++permission.
++
++5) The Font Software, modified or unmodified, in part or in whole,
++must be distributed entirely under this license, and must not be
++distributed under any other license. The requirement for fonts to
++remain under this license does not apply to any document created
++using the Font Software.
++
++TERMINATION
++This license becomes null and void if any of the above conditions are
++not met.
++
++DISCLAIMER
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
++COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
+diff --git a/src/assets/fonts/LICENSE-outfit.txt b/public/kuraka-fonts/LICENSE-outfit.txt
+similarity index 100%
+rename from src/assets/fonts/LICENSE-outfit.txt
+rename to public/kuraka-fonts/LICENSE-outfit.txt
+diff --git a/src/index.css b/src/index.css
+index 3736d8b..d5e65e5 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -10,6 +10,7 @@
+ @import 'tailwindcss';
+ @import 'tw-animate-css';
+ @import './styles/motion.css';
++@import './styles/kuraka-tokens.css';
+ 
+ @custom-variant dark (&:where(.dark, .dark *));
+ 
+diff --git a/src/styles/kuraka-tokens.css b/src/styles/kuraka-tokens.css
+new file mode 100644
+index 0000000..a5c976f
+--- /dev/null
++++ b/src/styles/kuraka-tokens.css
+@@ -0,0 +1,342 @@
++/*
++ * Kuraka "full" style (A): token layer. Everything here is gated on
++ * :root[data-kuraka-style='full']; the base and the "coupled" style (B) live in index.css.
++ * Kuraka tokens are --k-*; they map onto Stalwart's own variables below, so existing
++ * utilities (bg-card, border-border, text-brand-text, ...) pick the Kuraka look up as they are.
++ */
++
++@font-face {
++  font-family: 'Outfit';
++  font-style: normal;
++  font-weight: 400 700;
++  font-display: swap;
++  src: url('../assets/fonts/outfit.woff2') format('woff2');
++}
++
++@font-face {
++  font-family: 'DM Mono';
++  font-style: normal;
++  font-weight: 400;
++  font-display: swap;
++  src: url('../assets/fonts/dm-mono-400.woff2') format('woff2');
++}
++
++@font-face {
++  font-family: 'DM Mono';
++  font-style: normal;
++  font-weight: 500;
++  font-display: swap;
++  src: url('../assets/fonts/dm-mono-500.woff2') format('woff2');
++}
++
++/* Registered so a palette or mode change moves from one color to the other (380 ms). */
++@property --k-bg { syntax: '<color>'; inherits: true; initial-value: #F7F4EF; }
++@property --k-surface { syntax: '<color>'; inherits: true; initial-value: #FCFAF7; }
++@property --k-surface2 { syntax: '<color>'; inherits: true; initial-value: #EFEAE3; }
++@property --k-border { syntax: '<color>'; inherits: true; initial-value: #DAD5CD; }
++@property --k-border-strong { syntax: '<color>'; inherits: true; initial-value: #B9B2A8; }
++@property --k-text { syntax: '<color>'; inherits: true; initial-value: #1F1B18; }
++@property --k-muted { syntax: '<color>'; inherits: true; initial-value: #5F564E; }
++@property --k-accent { syntax: '<color>'; inherits: true; initial-value: #A8441F; }
++@property --k-on-accent { syntax: '<color>'; inherits: true; initial-value: #F7F4EF; }
++@property --k-accent-text { syntax: '<color>'; inherits: true; initial-value: #A8441F; }
++@property --k-accent-hover { syntax: '<color>'; inherits: true; initial-value: #8F3818; }
++@property --k-nav-bg { syntax: '<color>'; inherits: true; initial-value: #1F1B18; }
++@property --k-nav-text { syntax: '<color>'; inherits: true; initial-value: #F7F4EF; }
++@property --k-nav-muted { syntax: '<color>'; inherits: true; initial-value: #B8B0A6; }
++@property --k-nav-active-bg { syntax: '<color>'; inherits: true; initial-value: #A8441F; }
++@property --k-nav-active-text { syntax: '<color>'; inherits: true; initial-value: #F7F4EF; }
++@property --k-brand { syntax: '<color>'; inherits: true; initial-value: #6E2A12; }
++@property --k-on-brand { syntax: '<color>'; inherits: true; initial-value: #F7F4EF; }
++@property --k-node { syntax: '<color>'; inherits: true; initial-value: #AE864F; }
++@property --k-focus { syntax: '<color>'; inherits: true; initial-value: #A8441F; }
++@property --k-ok { syntax: '<color>'; inherits: true; initial-value: #1B6E3F; }
++@property --k-warn { syntax: '<color>'; inherits: true; initial-value: #8A5A00; }
++@property --k-danger { syntax: '<color>'; inherits: true; initial-value: #B3261E; }
++@property --k-info { syntax: '<color>'; inherits: true; initial-value: #2B5C9E; }
++@property --k-mark { syntax: '<color>'; inherits: true; initial-value: #A8441F; }
++@property --k-shadow-float-c { syntax: '<color>'; inherits: true; initial-value: rgb(31 27 24 / 0.1); }
++
++/* Óxido, light (default) */
++:root[data-kuraka-style='full'] {
++  --k-bg: #F7F4EF;
++  --k-surface: #FCFAF7;
++  --k-surface2: #EFEAE3;
++  --k-border: #DAD5CD;
++  --k-border-strong: #B9B2A8;
++  --k-text: #1F1B18;
++  --k-muted: #5F564E;
++  --k-accent: #A8441F;
++  --k-on-accent: #F7F4EF;
++  --k-accent-text: #A8441F;
++  --k-accent-hover: #8F3818;
++  --k-nav-bg: #1F1B18;
++  --k-nav-text: #F7F4EF;
++  --k-nav-muted: #B8B0A6;
++  --k-nav-active-bg: #A8441F;
++  --k-nav-active-text: #F7F4EF;
++  --k-brand: #6E2A12;
++  --k-on-brand: #F7F4EF;
++  --k-node: #AE864F;
++  --k-focus: #A8441F;
++  --k-ok: #1B6E3F;
++  --k-warn: #8A5A00;
++  --k-danger: #B3261E;
++  --k-info: #2B5C9E;
++  --k-mark: #A8441F;
++  --k-shadow-float-c: rgb(31 27 24 / .10);
++}
++
++/* Óxido, dark */
++:root.dark[data-kuraka-style='full'] {
++  --k-bg: #1F1B18;
++  --k-surface: #2A2521;
++  --k-surface2: #332D28;
++  --k-border: #453E37;
++  --k-border-strong: #6B6258;
++  --k-text: #F7F4EF;
++  --k-muted: #B8B0A6;
++  --k-accent: #A8441F;
++  --k-on-accent: #F7F4EF;
++  --k-accent-text: #E0845A;
++  --k-accent-hover: #B04920;
++  --k-nav-bg: #171412;
++  --k-nav-text: #F7F4EF;
++  --k-nav-muted: #B8B0A6;
++  --k-nav-active-bg: #A8441F;
++  --k-nav-active-text: #F7F4EF;
++  --k-brand: #6E2A12;
++  --k-on-brand: #F7F4EF;
++  --k-node: #AE864F;
++  --k-focus: #E0845A;
++  --k-ok: #5DCF8B;
++  --k-warn: #E3B04B;
++  --k-danger: #F29488;
++  --k-info: #8DB4F0;
++  --k-mark: #F7F4EF;
++  --k-shadow-float-c: rgb(0 0 0 / .35);
++}
++
++/* Lapislázuli, light */
++:root[data-kuraka-style='full'][data-palette='lapis'] {
++  --k-bg: #F4F7FA;
++  --k-surface: #FAFCFD;
++  --k-surface2: #E6ECF3;
++  --k-border: #D3DCE7;
++  --k-border-strong: #9AA9BB;
++  --k-text: #173C79;
++  --k-muted: #465568;
++  --k-accent: #173C79;
++  --k-on-accent: #F4F7FA;
++  --k-accent-text: #173C79;
++  --k-accent-hover: #102E5E;
++  --k-nav-bg: #173C79;
++  --k-nav-text: #F4F7FA;
++  --k-nav-muted: #B7C4D8;
++  --k-nav-active-bg: #F4F7FA;
++  --k-nav-active-text: #173C79;
++  --k-brand: #173C79;
++  --k-on-brand: #F4F7FA;
++  --k-node: #1E8A4C;
++  --k-focus: #173C79;
++  --k-ok: #1B6E3F;
++  --k-warn: #8A5A00;
++  --k-danger: #B3261E;
++  --k-info: #2B5C9E;
++  --k-mark: #173C79;
++  --k-shadow-float-c: rgb(23 60 121 / .10);
++}
++
++/* Lapislázuli, dark */
++:root.dark[data-kuraka-style='full'][data-palette='lapis'] {
++  --k-bg: #0F2A57;
++  --k-surface: #173C79;
++  --k-surface2: #1D4687;
++  --k-border: #2F5A9C;
++  --k-border-strong: #6F8CBB;
++  --k-text: #F4F7FA;
++  --k-muted: #B7C4D8;
++  --k-accent: #F4F7FA;
++  --k-on-accent: #173C79;
++  --k-accent-text: #F4F7FA;
++  --k-accent-hover: #DCE5F0;
++  --k-nav-bg: #0B2149;
++  --k-nav-text: #F4F7FA;
++  --k-nav-muted: #B7C4D8;
++  --k-nav-active-bg: #173C79;
++  --k-nav-active-text: #F4F7FA;
++  --k-brand: #173C79;
++  --k-on-brand: #F4F7FA;
++  --k-node: #5DCF8B;
++  --k-focus: #F4F7FA;
++  --k-ok: #5DCF8B;
++  --k-warn: #E3B04B;
++  --k-danger: #FF9D90;
++  --k-info: #8DB4F0;
++  --k-mark: #F4F7FA;
++  --k-shadow-float-c: rgb(0 0 0 / .35);
++}
++
++:root[data-kuraka-style='full'] {
++  transition: --k-bg var(--duration-theme) var(--ease-in-out),
++    --k-surface var(--duration-theme) var(--ease-in-out),
++    --k-surface2 var(--duration-theme) var(--ease-in-out),
++    --k-border var(--duration-theme) var(--ease-in-out),
++    --k-border-strong var(--duration-theme) var(--ease-in-out),
++    --k-text var(--duration-theme) var(--ease-in-out),
++    --k-muted var(--duration-theme) var(--ease-in-out),
++    --k-accent var(--duration-theme) var(--ease-in-out),
++    --k-on-accent var(--duration-theme) var(--ease-in-out),
++    --k-accent-text var(--duration-theme) var(--ease-in-out),
++    --k-accent-hover var(--duration-theme) var(--ease-in-out),
++    --k-nav-bg var(--duration-theme) var(--ease-in-out),
++    --k-nav-text var(--duration-theme) var(--ease-in-out),
++    --k-nav-muted var(--duration-theme) var(--ease-in-out),
++    --k-nav-active-bg var(--duration-theme) var(--ease-in-out),
++    --k-nav-active-text var(--duration-theme) var(--ease-in-out),
++    --k-brand var(--duration-theme) var(--ease-in-out),
++    --k-on-brand var(--duration-theme) var(--ease-in-out),
++    --k-node var(--duration-theme) var(--ease-in-out),
++    --k-focus var(--duration-theme) var(--ease-in-out),
++    --k-ok var(--duration-theme) var(--ease-in-out),
++    --k-warn var(--duration-theme) var(--ease-in-out),
++    --k-danger var(--duration-theme) var(--ease-in-out),
++    --k-info var(--duration-theme) var(--ease-in-out),
++    --k-mark var(--duration-theme) var(--ease-in-out),
++    --k-shadow-float-c var(--duration-theme) var(--ease-in-out);
++}
++
++:root[data-kuraka-style='full'][data-palette],
++:root.dark[data-kuraka-style='full'][data-palette] {
++  --k-accent-soft: color-mix(in srgb, var(--k-accent) 11%, transparent);
++  --k-hover-soft: color-mix(in srgb, var(--k-text) 5%, transparent);
++  --k-danger-soft: color-mix(in srgb, var(--k-danger) 12%, transparent);
++  --k-ok-soft: color-mix(in srgb, var(--k-ok) 12%, transparent);
++  --k-warn-soft: color-mix(in srgb, var(--k-warn) 14%, transparent);
++  --k-info-soft: color-mix(in srgb, var(--k-info) 12%, transparent);
++  --k-scrim: color-mix(in srgb, var(--k-text) 34%, transparent);
++  --k-radius-ctl: 8px;
++  --k-radius-nav: 10px;
++  --k-radius-panel: 12px;
++  --k-shadow-float: 0 6px 20px var(--k-shadow-float-c);
++
++  /* Kuraka tokens onto Stalwart's variables. */
++  --background: var(--k-bg);
++  --foreground: var(--k-text);
++  --card: var(--k-surface);
++  --card-foreground: var(--k-text);
++  --popover: var(--k-surface);
++  --popover-foreground: var(--k-text);
++  --field: var(--k-bg);
++
++  --primary: var(--k-accent);
++  --primary-hover: var(--k-accent-hover);
++  --primary-foreground: var(--k-on-accent);
++  --brand-text: var(--k-accent-text);
++  --ring: var(--k-focus);
++
++  --secondary: var(--k-surface2);
++  --secondary-foreground: var(--k-text);
++  --muted: var(--k-surface2);
++  --muted-strong: var(--k-border-strong);
++  --muted-foreground: var(--k-muted);
++  --dim: var(--k-muted);
++  --accent: var(--k-surface2);
++  --accent-foreground: var(--k-text);
++
++  --highlight: var(--k-accent-soft);
++  --highlight-strong: color-mix(in srgb, var(--k-accent) 20%, transparent);
++  --highlight-foreground: var(--k-accent-text);
++
++  --clay: var(--k-surface2);
++  --clay-foreground: var(--k-text);
++  --clay-muted: var(--k-muted);
++
++  --ink: var(--k-surface);
++  --ink-2: var(--k-surface2);
++  --ink-foreground: var(--k-text);
++  --ink-muted: var(--k-muted);
++  --ink-edge: var(--k-border);
++  --ink-accent: var(--k-accent-text);
++  --ink-danger: var(--k-danger);
++  --ink-success: var(--k-ok);
++  --overlay: var(--k-scrim);
++
++  --destructive: var(--k-danger);
++  --destructive-hover: color-mix(in srgb, var(--k-danger) 85%, var(--k-text));
++  --destructive-soft: var(--k-danger-soft);
++  --destructive-text: var(--k-danger);
++  --destructive-foreground: var(--k-bg);
++  --success: var(--k-ok);
++  --success-soft: var(--k-ok-soft);
++  --warning: var(--k-warn);
++  --warning-soft: var(--k-warn-soft);
++  --info: var(--k-info);
++  --info-soft: var(--k-info-soft);
++
++  --border: var(--k-border);
++  --input: var(--k-border-strong);
++
++  --chart-1: var(--k-info);
++  --chart-2: var(--k-accent-text);
++  --chart-3: var(--k-warn);
++  --chart-4: var(--k-node);
++  --chart-5: var(--k-muted);
++
++  /* No shadow cards in A: every shadow built from these collapses to nothing. */
++  --shadow-c: transparent;
++  --shadow-c2: transparent;
++  --hi: transparent;
++
++  --font-sans: 'Outfit', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
++  --font-display: var(--font-sans);
++  --font-mono: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
++}
++
++:root[data-kuraka-style='full'] .font-mono {
++  font-family: var(--font-mono);
++}
++
++:root[data-kuraka-style='full'] .page-title,
++:root[data-kuraka-style='full'] .section-title {
++  font-weight: 600;
++  letter-spacing: -0.03em;
++}
++
++@layer base {
++  :root[data-kuraka-style='full'] ::selection {
++    background: var(--k-accent-soft);
++    color: var(--k-text);
++  }
++
++  :root[data-kuraka-style='full'] * {
++    scrollbar-color: var(--k-border-strong) transparent;
++    scrollbar-width: thin;
++  }
++
++  :root[data-kuraka-style='full'] ::-webkit-scrollbar {
++    width: 10px;
++    height: 10px;
++  }
++
++  :root[data-kuraka-style='full'] ::-webkit-scrollbar-track {
++    background: transparent;
++  }
++
++  :root[data-kuraka-style='full'] ::-webkit-scrollbar-thumb {
++    background: var(--k-border-strong);
++    border: 3px solid var(--k-bg);
++    border-radius: 999px;
++  }
++
++  :root[data-kuraka-style='full'] ::-webkit-scrollbar-thumb:hover {
++    background: var(--k-muted);
++  }
++}
++
++:root[data-kuraka-style='full'] :focus-visible {
++  outline: 2px solid var(--k-focus);
++  outline-offset: 2px;
++  --tw-ring-color: transparent;
++  --tw-ring-offset-color: transparent;
++}

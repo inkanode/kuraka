@@ -1,0 +1,225 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 18:42:34 -0500
+Subject: [PATCH] feat(branding): read style, palette and mode
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: The mail admin ignores Kuraka's design style, palette and default mode.
+Kuraka-Missing-Es: La administración de correo ignora el estilo, la paleta y el modo por defecto de Kuraka.
+Kuraka-Adds-En: The mail admin follows the design style, palette and light or dark mode chosen in Kuraka.
+Kuraka-Adds-Es: La administración de correo sigue el estilo, la paleta y el modo claro u oscuro elegidos en Kuraka.
+---
+ index.html                             |  7 +++++
+ src/App.tsx                            |  4 +++
+ src/components/layout/BrandEffects.tsx | 37 +++++++++++++++++++++++---
+ src/data/branding.ts                   | 14 ++++++----
+ src/hooks/useKurakaStyle.ts            |  8 ++++++
+ src/lib/kurakaBranding.ts              | 31 +++++++++++++++++----
+ 6 files changed, 87 insertions(+), 14 deletions(-)
+ create mode 100644 src/hooks/useKurakaStyle.ts
+
+diff --git a/index.html b/index.html
+index 89e6aaf..c99d993 100644
+--- a/index.html
++++ b/index.html
+@@ -22,6 +22,13 @@
+         theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+       }
+       document.documentElement.classList.toggle('dark', theme === 'dark');
++      try {
++        var look = (localStorage.getItem('stalwart-kuraka-look') || '').split(' ');
++        if (look.length === 2) {
++          document.documentElement.dataset.kurakaStyle = look[0];
++          document.documentElement.dataset.palette = look[1];
++        }
++      } catch (e) {}
+     })();
+   </script>
+ </head>
+diff --git a/src/App.tsx b/src/App.tsx
+index 88ff559..662ead6 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -11,8 +11,12 @@ import { LoadingFallback } from '@/components/common/LoadingFallback';
+ import { Toaster } from '@/components/ui/toaster';
+ import { TooltipProvider } from '@/components/ui/tooltip';
+ import { BrandEffects } from '@/components/layout/BrandEffects';
++import { useKurakaBranding } from '@/data/branding';
+ 
+ export default function App() {
++  const { isPending } = useKurakaBranding();
++  if (isPending) return null;
++
+   return (
+     <ErrorBoundary>
+       <TooltipProvider>
+diff --git a/src/components/layout/BrandEffects.tsx b/src/components/layout/BrandEffects.tsx
+index 9fa8ab7..bba83fc 100644
+--- a/src/components/layout/BrandEffects.tsx
++++ b/src/components/layout/BrandEffects.tsx
+@@ -5,7 +5,8 @@
+  */
+ 
+ import { useLayoutEffect } from 'react';
+-import { useBrand } from '@/data/branding';
++import { useBrand, useKurakaBranding } from '@/data/branding';
++import { KURAKA_LOOK_KEY } from '@/lib/kurakaBranding';
+ import { brandCss } from '@/lib/brandStyle';
+ import { rememberBrandScheme, systemTheme, useUIStore } from '@/stores/uiStore';
+ 
+@@ -29,7 +30,28 @@ export function BrandEffects() {
+   const applyDefaultScheme = useUIStore((s) => s.applyDefaultScheme);
+   const css = brandCss(brand?.style ?? null);
+   const favicon = brand?.icon ?? brand?.logo ?? null;
+-  const scheme = brand?.style?.colorScheme;
++  const { data: kuraka, isPending: kurakaPending } = useKurakaBranding();
++  const kurakaStyle = kuraka?.style;
++  const kurakaPalette = kuraka?.palette;
++  const scheme = kuraka ? kuraka.mode : brand?.style?.colorScheme;
++
++  useLayoutEffect(() => {
++    if (kurakaPending) return;
++    const root = document.documentElement;
++    try {
++      if (kurakaStyle && kurakaPalette) {
++        root.dataset.kurakaStyle = kurakaStyle;
++        root.dataset.palette = kurakaPalette;
++        localStorage.setItem(KURAKA_LOOK_KEY, `${kurakaStyle} ${kurakaPalette}`);
++      } else {
++        delete root.dataset.kurakaStyle;
++        delete root.dataset.palette;
++        localStorage.removeItem(KURAKA_LOOK_KEY);
++      }
++    } catch {
++      return;
++    }
++  }, [kurakaPending, kurakaStyle, kurakaPalette]);
+ 
+   useLayoutEffect(() => {
+     let el = document.getElementById(STYLE_ID);
+@@ -57,10 +79,17 @@ export function BrandEffects() {
+   }, [favicon]);
+ 
+   useLayoutEffect(() => {
++    if (kurakaPending) return;
+     const forced = scheme === 'light' || scheme === 'dark' ? scheme : null;
+     applyDefaultScheme(forced ?? systemTheme());
+-    if (!loading) rememberBrandScheme(forced);
+-  }, [scheme, loading, applyDefaultScheme]);
++    if (kuraka || !loading) rememberBrandScheme(forced);
++    if (scheme !== 'system') return;
++
++    const preference = window.matchMedia('(prefers-color-scheme: dark)');
++    const update = () => applyDefaultScheme(systemTheme());
++    preference.addEventListener('change', update);
++    return () => preference.removeEventListener('change', update);
++  }, [scheme, loading, kuraka, kurakaPending, applyDefaultScheme]);
+ 
+   return null;
+ }
+diff --git a/src/data/branding.ts b/src/data/branding.ts
+index 36bf0e7..f6e7c6e 100644
+--- a/src/data/branding.ts
++++ b/src/data/branding.ts
+@@ -32,6 +32,14 @@ export interface BrandState {
+   loading: boolean;
+ }
+ 
++export function useKurakaBranding() {
++  return useQuery({
++    queryKey: ['kuraka-branding'],
++    queryFn: () => kurakaBranding,
++    staleTime: Infinity,
++  });
++}
++
+ export function useBrand(): BrandState {
+   const domain = useBrandDomain();
+   const query = useQuery({
+@@ -42,11 +50,7 @@ export function useBrand(): BrandState {
+     initialDataUpdatedAt: 0,
+     placeholderData: (previous) => previous,
+   });
+-  const { data: kuraka } = useQuery({
+-    queryKey: ['kuraka-branding'],
+-    queryFn: () => kurakaBranding,
+-    staleTime: Infinity,
+-  });
++  const { data: kuraka } = useKurakaBranding();
+   const brand = query.data ?? null;
+   return {
+     brand: kuraka
+diff --git a/src/hooks/useKurakaStyle.ts b/src/hooks/useKurakaStyle.ts
+new file mode 100644
+index 0000000..827a88e
+--- /dev/null
++++ b/src/hooks/useKurakaStyle.ts
+@@ -0,0 +1,8 @@
++import { useKurakaBranding } from '@/data/branding';
++import type { KurakaStyle } from '@/lib/kurakaBranding';
++
++/** Kuraka design for the whole server: "full" (A), "coupled" (B), or null when Kuraka branding is off. */
++export function useKurakaStyle(): KurakaStyle | null {
++  const { data } = useKurakaBranding();
++  return data?.style ?? null;
++}
+diff --git a/src/lib/kurakaBranding.ts b/src/lib/kurakaBranding.ts
+index 229517c..173979f 100644
+--- a/src/lib/kurakaBranding.ts
++++ b/src/lib/kurakaBranding.ts
+@@ -1,26 +1,47 @@
+-type KurakaBranding = {
++export type KurakaStyle = 'full' | 'coupled';
++export type KurakaPalette = 'oxido' | 'lapis';
++export type KurakaMode = 'light' | 'dark' | 'system';
++
++export type KurakaBranding = {
+   name?: string;
+   logo?: string;
+   icon?: string;
+   color?: string;
+   disabled?: boolean;
++  style: KurakaStyle;
++  palette: KurakaPalette;
++  mode: KurakaMode;
+ };
+ 
+-export const kurakaBranding = fetch('/_kuraka/addon/stalwart.json')
++export const KURAKA_LOOK_KEY = 'stalwart-kuraka-look';
++
++export const kurakaBranding: Promise<KurakaBranding | null> = fetch('/_kuraka/addon/stalwart.json', { signal: AbortSignal.timeout(5_000) })
+   .then(async (response) => {
+     if (!response.ok) return null;
+     const value: unknown = await response.json();
+     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+-    const branding = value as KurakaBranding;
+-    if (branding.disabled === true) return null;
++    const raw = value as Partial<Record<'name' | 'logo' | 'icon' | 'color' | 'style' | 'palette' | 'mode', unknown>> & {
++      disabled?: unknown;
++    };
++    if (raw.disabled === true) return null;
+     if (
+       (['name', 'logo', 'icon', 'color'] as const).some((key) => {
+-        const field = branding[key];
++        const field = raw[key];
+         return field !== undefined && typeof field !== 'string';
+       })
+     )
+       return null;
+ 
++    const branding: KurakaBranding = {
++      name: raw.name as string | undefined,
++      logo: raw.logo as string | undefined,
++      icon: raw.icon as string | undefined,
++      color: raw.color as string | undefined,
++      style: raw.style === 'coupled' ? 'coupled' : 'full',
++      palette: raw.palette === 'lapis' ? 'lapis' : 'oxido',
++      mode: raw.mode === 'light' || raw.mode === 'dark' ? raw.mode : 'system',
++    };
++
+     const { color } = branding;
+     if (color && /^#[\da-f]{6}$/i.test(color)) {
+       const channels = [1, 3, 5].map((offset) => {

@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:37:42 -0500
+Subject: [PATCH] feat(style): Kuraka hover and press feedback
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Buttons shrink slightly when pressed, linked cards lift 2 px on hover, and rows, links and menu items change color in 120 ms.
+Kuraka-Adds-Es: Los botones se encogen un poco al pulsarlos, las tarjetas enlazadas suben 2 px al pasar el cursor y las filas, enlaces y opciones de menú cambian de color en 120 ms.
+Kuraka-Missing-En: Hover and press feedback keeps the upstream look.
+Kuraka-Missing-Es: El aspecto al pasar el cursor y al pulsar conserva el de upstream.
+---
+ src/styles/kuraka-components.css | 36 +++++++++++++++++++++++++++++---
+ 1 file changed, 33 insertions(+), 3 deletions(-)
+
+diff --git a/src/styles/kuraka-components.css b/src/styles/kuraka-components.css
+index 59e1268..65e8630 100644
+--- a/src/styles/kuraka-components.css
++++ b/src/styles/kuraka-components.css
+@@ -22,7 +22,9 @@
+ 
+   [data-slot='button'] {
+     border-radius: var(--k-radius-ctl);
+-    transition: transform var(--duration-fast) var(--ease-out);
++    transition-property: transform, color, background-color, border-color, box-shadow;
++    transition-duration: var(--duration-fast);
++    transition-timing-function: var(--ease-out);
+   }
+ 
+   [data-slot='button']:active:not(:disabled, [aria-disabled='true']) {
+@@ -137,7 +139,17 @@
+   }
+ 
+   [data-slot='table-scroller'] tbody tr {
+-    transition: none;
++    transition:
++      background-color var(--duration-fast) var(--ease-out),
++      color var(--duration-fast) var(--ease-out);
++  }
++
++  [data-slot='table-scroller'] tbody tr:active:not([data-k-leaving]) {
++    background-color: var(--highlight);
++  }
++
++  [data-slot='table-scroller'] a {
++    transition: color var(--duration-fast) var(--ease-out);
+   }
+ 
+   [data-slot='badge'] {
+@@ -152,7 +164,9 @@
+     [data-slot='select-item']
+   ) {
+     border-radius: var(--k-radius-ctl);
+-    transition: none;
++    transition:
++      background-color var(--duration-fast) var(--ease-out),
++      color var(--duration-fast) var(--ease-out);
+   }
+ 
+   :is([data-slot='dropdown-menu-separator'], [data-slot='select-separator']) {
+@@ -171,4 +185,20 @@
+   [data-slot='select-trigger'][aria-expanded='true'] > svg:last-child {
+     rotate: 180deg;
+   }
++
++  /* Linked cards lift 2 px (the lift token); the press scale of buttons is above. */
++  a:is(.tile, [data-slot='card']) {
++    transition:
++      transform var(--duration-fast) var(--ease-out),
++      border-color var(--duration-fast) var(--ease-out);
++  }
++
++  a:is(.tile, [data-slot='card']):hover {
++    transform: translateY(var(--lift));
++    border-color: var(--input);
++  }
++
++  a:is(.tile, [data-slot='card']):active {
++    transform: translateY(0);
++  }
+ }

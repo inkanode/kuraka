@@ -1,0 +1,260 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:37:13 -0500
+Subject: [PATCH] feat(style): Kuraka Ctrl K stagger and section switcher pill
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Adds-En: Ctrl K results rise one after another, the section switcher has a pill that slides to the active section, and the sidebar entries rise when the section changes.
+Kuraka-Adds-Es: Los resultados de Ctrl K suben uno tras otro, el conmutador de secciones tiene una píldora que se desliza a la sección activa y las entradas de la barra lateral suben al cambiar de sección.
+Kuraka-Missing-En: Ctrl K results and the section switcher change without animation.
+Kuraka-Missing-Es: Los resultados de Ctrl K y el conmutador de secciones cambian sin animación.
+---
+ src/components/common/CommandPalette.tsx   | 25 ++++++++--
+ src/components/common/SlidingIndicator.tsx | 13 +++--
+ src/components/layout/Sidebar.tsx          | 18 +++++--
+ src/styles/kuraka-layout.css               | 55 +++++++++++++++++++++-
+ src/styles/kuraka-overlays.css             |  6 +++
+ 5 files changed, 105 insertions(+), 12 deletions(-)
+
+diff --git a/src/components/common/CommandPalette.tsx b/src/components/common/CommandPalette.tsx
+index b22d144..04774e7 100644
+--- a/src/components/common/CommandPalette.tsx
++++ b/src/components/common/CommandPalette.tsx
+@@ -4,10 +4,12 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
+-import { useCallback, useEffect, useMemo } from 'react';
++import { useCallback, useEffect, useMemo, type CSSProperties } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
++import { useKurakaStyle } from '@/hooks/useKurakaStyle';
++import { motionOff } from '@/lib/kurakaMotion';
+ import { friendlyName, getActionInfo, getObjectKind, useGlobalSearch } from '@/hooks/useGlobalSearch';
+ import type { SearchIndexEntry } from '@/stores/schemaStore';
+ 
+@@ -28,6 +30,7 @@ interface CommandPaletteProps {
+ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+   const { t } = useTranslation();
+   const closePalette = useCallback(() => onOpenChange(false), [onOpenChange]);
++  const full = useKurakaStyle() === 'full';
+   const { query, setQuery, deferredQuery, groups, selectEntry, reset, schema } = useGlobalSearch(closePalette);
+ 
+   const groupLabels: Record<SearchIndexEntry['type'], string> = useMemo(
+@@ -43,11 +46,20 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+     if (!open) reset();
+   }, [open, reset]);
+ 
++  // Kuraka full style: results rise one after another, 30 ms apart (the stagger token); not with reduced motion.
++  let rank = 0;
++  const rows = Array.from(groups.entries()).map(([type, entries]) => ({
++    type,
++    items: uniqueEntries(entries).map(([itemValue, entry]) => ({ itemValue, entry, rank: rank++ })),
++  }));
++  const staggered = full && !motionOff();
++
+   return (
+     <Dialog open={open} onOpenChange={onOpenChange}>
+       <DialogContent className="top-[15%] translate-y-0 overflow-hidden p-0" showCloseButton={false}>
+         <DialogTitle className="sr-only">{t('globalSearch.title', 'Search')}</DialogTitle>
+         <Command
++          data-k-palette={full || undefined}
+           shouldFilter={false}
+           loop
+           className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-dim [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-14 [&_[cmdk-item]]:gap-3 [&_[cmdk-item]]:rounded-xl [&_[cmdk-item]]:px-2.5 [&_[cmdk-item]]:py-2 [&_[cmdk-item][data-selected=true]]:bg-muted [&_[cmdk-item]_svg]:h-4 [&_[cmdk-item]_svg]:w-4 [&_[cmdk-list]]:max-h-[min(60vh,420px)] [&_[cmdk-list]]:pb-2"
+@@ -71,14 +83,19 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+                 ? t('globalSearch.noResults', 'No results found.')
+                 : t('globalSearch.typeToSearch', 'Type to search the admin panel.')}
+             </CommandEmpty>
+-            {Array.from(groups.entries()).map(([type, entries]) => (
++            {rows.map(({ type, items }) => (
+               <CommandGroup key={type} heading={groupLabels[type]}>
+-                {uniqueEntries(entries).map(([itemValue, entry]) => {
++                {items.map(({ itemValue, entry, rank: order }) => {
+                   const objectKind = schema ? getObjectKind(schema, entry.viewName) : null;
+                   const { label: actionLabel, Icon: ActionIcon } = getActionInfo(entry.type, objectKind, t);
+ 
+                   return (
+-                    <CommandItem key={itemValue} value={itemValue} onSelect={() => selectEntry(entry)}>
++                    <CommandItem
++                      key={itemValue}
++                      value={itemValue}
++                      onSelect={() => selectEntry(entry)}
++                      style={staggered ? ({ '--i': order } as CSSProperties) : undefined}
++                    >
+                       <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-highlight text-highlight-foreground">
+                         <ActionIcon aria-hidden="true" className="h-4 w-4" />
+                       </span>
+diff --git a/src/components/common/SlidingIndicator.tsx b/src/components/common/SlidingIndicator.tsx
+index 66daadf..8be6bba 100644
+--- a/src/components/common/SlidingIndicator.tsx
++++ b/src/components/common/SlidingIndicator.tsx
+@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
+ import { cn } from '@/lib/utils';
+ 
+ interface SlidingIndicatorProps {
+-  /** 'y' is the 3 px bar of the sidebar, 'x' the underline of the tabs. */
+-  axis: 'x' | 'y';
++  /** 'y' is the 3 px bar of the sidebar, 'x' the underline of the tabs, 'pill' the pad behind the active button of a segmented control. */
++  axis: 'x' | 'y' | 'pill';
+   /** CSS selector of the active item inside the parent element. */
+   selector: string;
+   /** Anything that changes when the active item changes. */
+@@ -30,7 +30,12 @@ export function SlidingIndicator({ axis, selector, watch }: SlidingIndicatorProp
+       }
+       const h = host.getBoundingClientRect();
+       const a = active.getBoundingClientRect();
+-      if (axis === 'x') {
++      if (axis === 'pill') {
++        el.style.setProperty('--x', `${a.left - h.left}px`);
++        el.style.setProperty('--y', `${a.top - h.top}px`);
++        el.style.setProperty('--pw', `${a.width}px`);
++        el.style.setProperty('--ph', `${a.height}px`);
++      } else if (axis === 'x') {
+         el.style.setProperty('--x', `${a.left - h.left + host.scrollLeft}px`);
+         el.style.setProperty('--w', String(a.width));
+       } else {
+@@ -55,5 +60,5 @@ export function SlidingIndicator({ axis, selector, watch }: SlidingIndicatorProp
+     };
+   }, [axis, selector, watch]);
+ 
+-  return <span ref={ref} aria-hidden="true" className={cn('k-ind', axis === 'x' ? 'k-ind-x' : 'k-ind-y')} />;
++  return <span ref={ref} aria-hidden="true" className={cn('k-ind', axis === 'x' ? 'k-ind-x' : axis === 'y' ? 'k-ind-y' : 'k-ind-pill')} />;
+ }
+diff --git a/src/components/layout/Sidebar.tsx b/src/components/layout/Sidebar.tsx
+index 4b680d4..e5e20a5 100644
+--- a/src/components/layout/Sidebar.tsx
++++ b/src/components/layout/Sidebar.tsx
+@@ -154,13 +154,15 @@ function SectionSwitcher({ layouts, activeSection }: { layouts: Layout[]; active
+   const navigate = useNavigate();
+   const setActiveSection = useUIStore((s) => s.setActiveSection);
+   const { landingPath } = useLayoutNavigation();
++  const full = useKurakaStyle() === 'full';
+ 
+   return (
+     <div
+       role="group"
+       aria-label={t('sections', 'Sections')}
+-      className="m-2.5 mt-0 flex items-center gap-0.5 rounded-full bg-muted p-1"
++      className={cn('m-2.5 mt-0 flex items-center gap-0.5 rounded-full bg-muted p-1', full && 'relative')}
+     >
++      {full && <SlidingIndicator axis="pill" selector="[aria-pressed='true']" watch={activeSection} />}
+       {layouts.map((target) => {
+         const isActive = target.name === activeSection;
+         return (
+@@ -179,7 +181,11 @@ function SectionSwitcher({ layouts, activeSection }: { layouts: Layout[]; active
+                 }}
+                 className={cn(
+                   'h-8 flex-1 rounded-full',
+-                  isActive && 'bg-card text-foreground shadow-tile hover:bg-card hover:text-foreground',
++                  full && 'relative',
++                  isActive &&
++                    (full
++                      ? 'text-foreground hover:bg-transparent hover:text-foreground'
++                      : 'bg-card text-foreground shadow-tile hover:bg-card hover:text-foreground'),
+                 )}
+               >
+                 <DynamicIcon name={target.icon} className="h-4 w-4" />
+@@ -242,7 +248,13 @@ export function Sidebar() {
+           <nav aria-label={layout.name} className={cn('flex flex-col gap-0.5 px-2.5', full && 'relative')}>
+             {full && <SlidingIndicator axis="y" selector="a[aria-current='page']" watch={nav.pathname} />}
+             <SidebarNavContext value={nav}>
+-              <NavNodes nodes={nodes} depth={0} />
++              {full ? (
++                <div key={layout.name} data-k-nav-swap="" className="contents">
++                  <NavNodes nodes={nodes} depth={0} />
++                </div>
++              ) : (
++                <NavNodes nodes={nodes} depth={0} />
++              )}
+             </SidebarNavContext>
+           </nav>
+         </div>
+diff --git a/src/styles/kuraka-layout.css b/src/styles/kuraka-layout.css
+index fa2b3d6..6b9ec2f 100644
+--- a/src/styles/kuraka-layout.css
++++ b/src/styles/kuraka-layout.css
+@@ -94,8 +94,61 @@
+     transform: scale(var(--press));
+   }
+ 
+-  #app-sidebar [role='group'] button[aria-pressed='true'] {
++  /* Section switcher: a pill slides to the active section (SlidingIndicator, axis pill). */
++  #app-sidebar [role='group'] {
+     border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-ctl);
++    background-color: transparent;
++  }
++
++  #app-sidebar [role='group'] button {
++    border-radius: var(--k-radius-ctl);
++    transition-property: color, background-color, transform;
++    transition-duration: var(--duration-fast);
++    transition-timing-function: var(--ease-out);
++  }
++
++  .k-ind-pill {
++    width: var(--pw, 0px);
++    height: var(--ph, 0px);
++    border: 1px solid var(--color-border);
++    border-radius: var(--k-radius-ctl);
++    background-color: var(--muted);
++    transform: translate(var(--x, 0px), var(--y, 0px));
++  }
++
++  /* Changing section: the new entries rise one after another. */
++  [data-k-nav-swap] > * {
++    animation: k-rise var(--duration-base) var(--ease-out) backwards;
++    animation-delay: calc(var(--i, 0) * var(--stagger-fast));
++  }
++
++  [data-k-nav-swap] > :nth-child(2) {
++    --i: 1;
++  }
++
++  [data-k-nav-swap] > :nth-child(3) {
++    --i: 2;
++  }
++
++  [data-k-nav-swap] > :nth-child(4) {
++    --i: 3;
++  }
++
++  [data-k-nav-swap] > :nth-child(5) {
++    --i: 4;
++  }
++
++  [data-k-nav-swap] > :nth-child(6) {
++    --i: 5;
++  }
++
++  [data-k-nav-swap] > :nth-child(7) {
++    --i: 6;
++  }
++
++  [data-k-nav-swap] > :nth-child(8) {
++    --i: 7;
+   }
+ 
+   /* Top bar. */
+diff --git a/src/styles/kuraka-overlays.css b/src/styles/kuraka-overlays.css
+index 0b9d6cb..f4161f8 100644
+--- a/src/styles/kuraka-overlays.css
++++ b/src/styles/kuraka-overlays.css
+@@ -107,6 +107,12 @@
+     opacity: 1;
+   }
+ 
++  /* Ctrl K: results rise one after another (--i is set per result, 30 ms apart). */
++  [data-k-palette] [cmdk-item] {
++    animation: k-rise var(--duration-fast) var(--ease-out) backwards;
++    animation-delay: calc(var(--i, 0) * var(--stagger-fast));
++  }
++
+   /* Surfaces follow the theme: tooltips are never inverted. */
+   [data-slot='tooltip-content'] {
+     background-color: var(--popover);
