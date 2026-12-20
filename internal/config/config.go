@@ -43,7 +43,7 @@ const (
 	DefaultStalwartURL      = "http://stalwart:8080"
 	DefaultDNSResolver      = "1.1.1.1:53"
 	DefaultMigrationWorkers = 2
-	DefaultStalwartVersion  = "v1.0.2"
+	DefaultStalwartVersion  = "v1.2.4"
 )
 
 // Config is the validated runtime configuration.

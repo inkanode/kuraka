@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Notices and tips**: confirmations appear as toasts, and help buttons open tooltips that work with the keyboard.
 - **States with icons**: every state shows an icon next to its text, never only a color or a dot, and meets AA contrast. Animations respect reduced motion.
 - **Tenants**: the panel uses "Tenants" instead of "Clients" in all texts.
+- **Stalwart v1.2.4 by default**: the patched Stalwart web interface v2.3.1 needs Stalwart 1.2.4 or later, so `STALWART_VERSION` defaults to `v1.2.4` (was `v1.0.2`). Installs without `STALWART_VERSION` in `deploy/.env` move to v1.2.4 on their next deploy.
 - **New brand**: a new Kuraka sign (a double-jamb Inca doorway with a node on the threshold), the Oxide palette and the Outfit and DM Mono typefaces. The README gets a new banner, badges and overview and architecture diagrams, in light and dark.
 
 ## [0.6.2] - 2026-12-16

@@ -32,7 +32,7 @@ DESK_SETTINGS_VERSION=2
 ENV_FILE=$DEPLOY/.env
 COMPOSE=(docker compose --project-directory "$DEPLOY" -f "$DEPLOY/docker-compose.yml" --env-file "$ENV_FILE")
 # The STALWART_VERSION default in docker-compose.yml.
-STALWART_DEFAULT=v1.0.2
+STALWART_DEFAULT=v1.2.4
 CURL_IMAGE=curlimages/curl:latest
 BACKUPS=$DEPLOY/backups
 

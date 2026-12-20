@@ -36,7 +36,7 @@ services:
     # Pinned: check compatibility with the official web interface and Kuraka addon.
     # Integrations > Updates sets STALWART_VERSION in deploy/.env; keep the
     # default here in sync with KURAKA_STALWART_VERSION below.
-    image: stalwartlabs/stalwart:${STALWART_VERSION:-v1.0.2}
+    image: stalwartlabs/stalwart:${STALWART_VERSION:-v1.2.4}
     restart: unless-stopped
     # SMTP, SMTPS and IMAPS only. The HTTP listener (8080) stays on the
     # private network: Caddy proxies the public paths, Kuraka uses JMAP.
@@ -77,7 +77,7 @@ services:
       # kuraka-updates.timer.
       KURAKA_UPDATES_DIR: /updates
       KURAKA_MAINTENANCE_DIR: /maintenance
-      KURAKA_STALWART_VERSION: ${STALWART_VERSION:-v1.0.2}
+      KURAKA_STALWART_VERSION: ${STALWART_VERSION:-v1.2.4}
     volumes:
       - kuraka_data:/data
       - ./updates:/updates

@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        stalwart: ["v1.0.2", "v1"]
+        stalwart: ["v1.2.4", "v1"]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
