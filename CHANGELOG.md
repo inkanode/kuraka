@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-20
+
+### Added
+
+- **Languages**: the panel also comes in Portuguese, French, German and Italian. A menu next to the theme, on the sign-in and setup pages and in My account names each language in itself, and the browser language picks the first one. A language loads only when chosen, and any text it lacks shows in English.
+
+### Fixed
+
+- **Libredesk**: a WhatsApp number connected by QR code no longer tries to create Meta's CSAT template, which logged a warning; its survey goes as a link.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
