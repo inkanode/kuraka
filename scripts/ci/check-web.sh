@@ -7,6 +7,8 @@ while IFS= read -r -d '' file; do
   node --check "$file"
 done < <(find web/static -type d -name vendor -prune -o -type f -name '*.js' -print0)
 
+node scripts/ci/check-i18n.mjs
+
 pattern='innerHTML|outerHTML|insertAdjacentHTML|style="|\.style\b(?!\.(?:set|remove)Property\()|https?://(?!www\.w3\.org|[.\x27\x60])'
 failed=0
 while IFS= read -r -d '' file; do
