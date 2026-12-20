@@ -625,3 +625,46 @@ func TestMarkWhatsAppQR(t *testing.T) {
 		t.Fatalf("already marked was written: %v, %d puts", err, len(puts))
 	}
 }
+
+func TestApplyBrandingStyle(t *testing.T) {
+	style := &DeskStyle{Style: "coupled", Palette: "lapis", Mode: "dark"}
+	for _, tc := range []struct {
+		name    string
+		get     string
+		style   *DeskStyle
+		wantPut bool
+		want    map[string]any
+	}{
+		{"patched", `{"app.site_name":"Libredesk","app.kuraka_style":"full","app.kuraka_palette":"oxido","app.kuraka_mode":"system"}`, style, true,
+			map[string]any{"app.site_name": "Acme", "app.kuraka_style": "coupled", "app.kuraka_palette": "lapis", "app.kuraka_mode": "dark"}},
+		{"unpatched", `{"app.site_name":"Libredesk"}`, style, true, map[string]any{"app.site_name": "Acme"}},
+		{"patched without style", `{"app.site_name":"Libredesk","app.kuraka_style":"full"}`, nil, true,
+			map[string]any{"app.site_name": "Acme", "app.kuraka_style": "full"}},
+		{"nothing to write on an unpatched helpdesk", `{"app.site_name":"Libredesk"}`, style, false, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var put map[string]any
+			c := newTest(t, func(w http.ResponseWriter, r *http.Request) {
+				checkAuth(t, r)
+				if r.Method == http.MethodGet {
+					io.WriteString(w, `{"status":"success","data":`+tc.get+`}`)
+					return
+				}
+				if err := json.NewDecoder(r.Body).Decode(&put); err != nil {
+					t.Errorf("decode body: %v", err)
+				}
+				io.WriteString(w, `{"status":"success","data":true}`)
+			})
+			name := "Acme"
+			if !tc.wantPut {
+				name = ""
+			}
+			if err := c.ApplyBrandingStyle(context.Background(), name, "", "", "", tc.style); err != nil {
+				t.Fatalf("ApplyBrandingStyle: %v", err)
+			}
+			if !reflect.DeepEqual(put, tc.want) {
+				t.Errorf("PUT body = %v, want %v", put, tc.want)
+			}
+		})
+	}
+}

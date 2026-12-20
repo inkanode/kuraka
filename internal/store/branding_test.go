@@ -85,3 +85,21 @@ func TestBrandingThemeSeal(t *testing.T) {
 	_, _, err = s.GetBrandingAsset(ctx, "unused")
 	mustErrorIs(t, err, ErrNotFound)
 }
+
+func TestBrandingFullDesign(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	off := false
+	// A row holding only full_design=false is not empty.
+	mustOK(t, s.SetBranding(ctx, nil, "desk", Branding{FullDesign: &off}))
+	mustOK(t, s.SetBranding(ctx, nil, "stalwart", Branding{Name: "Mail"}))
+	got, err := s.GetBranding(ctx, nil)
+	if err != nil || got["desk"].FullDesign == nil || *got["desk"].FullDesign || got["stalwart"].FullDesign != nil {
+		t.Fatalf("full design: %+v %v", got, err)
+	}
+	on := true
+	mustOK(t, s.SetBranding(ctx, nil, "desk", Branding{FullDesign: &on}))
+	if got, err := s.GetBranding(ctx, nil); err != nil || got["desk"].FullDesign == nil || !*got["desk"].FullDesign {
+		t.Fatalf("full design on: %+v %v", got, err)
+	}
+}

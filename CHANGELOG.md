@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Themes**: choose **Oxide** or **Lapis lazuli**, light, dark or by the system, from the menu in the panel. The choice is remembered per browser.
 - **Command palette**: **Ctrl+K** searches pages and actions from anywhere in the panel.
 - **Appearance**: **Appearance** has tabs and a live preview. It sets the base theme (Oxide, Lapis lazuli or custom), the main and accent colors with a contrast warning, the default mode, name, logo and icon, and the footer seal: InkaNode, your own image for light and dark with a link, or hidden.
+- **Full Kuraka design**: Appearance adds a **Full Kuraka design** switch for Libredesk (global or per tenant) and Stalwart (global), on by default; off applies *Coupled* ("Acople"), where the app keeps its own design with Kuraka's colors and brand.
 
 ### Changed
 

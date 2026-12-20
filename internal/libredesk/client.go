@@ -171,6 +171,20 @@ func (c *Client) SyncAgentPassword(ctx context.Context, id int64, password strin
 // values keep the current ones. v2.9.2 replaces every general setting from the
 // PUT body, so the current settings are sent back without the read-only keys.
 func (c *Client) ApplyBranding(ctx context.Context, name, logoURL, faviconURL, rootURL string) error {
+	return c.ApplyBrandingStyle(ctx, name, logoURL, faviconURL, rootURL, nil)
+}
+
+// DeskStyle is the Kuraka design of a patched Libredesk: Style is "full" or
+// "coupled", Palette "oxido" or "lapis" and Mode "light", "dark" or "system".
+type DeskStyle struct {
+	Style, Palette, Mode string
+}
+
+// ApplyBrandingStyle is ApplyBranding plus the app.kuraka_style, app.kuraka_palette
+// and app.kuraka_mode settings. They are written only when the GET already has
+// app.kuraka_style (a patched Libredesk) and style is not nil; older helpdesks
+// are left as they are.
+func (c *Client) ApplyBrandingStyle(ctx context.Context, name, logoURL, faviconURL, rootURL string, style *DeskStyle) error {
 	const path = "/api/v1/settings/general"
 	var settings map[string]json.RawMessage
 	if err := c.do(ctx, http.MethodGet, path, nil, &settings); err != nil {
@@ -179,7 +193,12 @@ func (c *Client) ApplyBranding(ctx context.Context, name, logoURL, faviconURL, r
 	if settings == nil {
 		return errors.New("libredesk: empty general settings")
 	}
-	for key, value := range map[string]string{"app.site_name": name, "app.logo_url": logoURL, "app.favicon_url": faviconURL, "app.root_url": rootURL} {
+	values := map[string]string{"app.site_name": name, "app.logo_url": logoURL, "app.favicon_url": faviconURL, "app.root_url": rootURL}
+	if _, patched := settings["app.kuraka_style"]; patched && style != nil {
+		values["app.kuraka_style"], values["app.kuraka_palette"], values["app.kuraka_mode"] = style.Style, style.Palette, style.Mode
+	}
+	changed := false
+	for key, value := range values {
 		if value == "" {
 			continue
 		}
@@ -188,6 +207,10 @@ func (c *Client) ApplyBranding(ctx context.Context, name, logoURL, faviconURL, r
 			return err
 		}
 		settings[key] = b
+		changed = true
+	}
+	if !changed {
+		return nil
 	}
 	for _, key := range []string{"app.update", "app.version", "app.restart_required"} {
 		delete(settings, key)

@@ -43,6 +43,11 @@ type addonBranding struct {
 	GradientFrom string `json:"gradient_from"`
 	GradientTo   string `json:"gradient_to"`
 	Disabled     bool   `json:"disabled"`
+	// Style is "full" or "coupled" (Acople); Palette "oxido" or "lapis"; Mode
+	// "light", "dark" or "system". Only the Stalwart WebUI reads them.
+	Style   string `json:"style,omitempty"`
+	Palette string `json:"palette,omitempty"`
+	Mode    string `json:"mode,omitempty"`
 }
 
 func (s *Server) addonFile(w http.ResponseWriter, r *http.Request) {
@@ -66,11 +71,20 @@ func (s *Server) addonFile(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		writeAddonHeaders(w)
-		writeJSON(w, http.StatusOK, addonBranding{
+		out := addonBranding{
 			Name: b.Name, Logo: b.Logo, Icon: b.Icon, Color: b.Color,
 			GradientFrom: b.GradientFrom, GradientTo: b.GradientTo, Disabled: disabled == "true",
-		})
+		}
+		if app == "stalwart" {
+			style, err := s.deskStyle(r.Context(), "stalwart", nil)
+			if err != nil {
+				s.fail(w, err)
+				return
+			}
+			out.Style, out.Palette, out.Mode = style.Style, style.Palette, style.Mode
+		}
+		writeAddonHeaders(w)
+		writeJSON(w, http.StatusOK, out)
 		return
 	case "css":
 		contentType = "text/css"

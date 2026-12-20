@@ -45,6 +45,9 @@ registerMessages({
     'branding.seal.needLight': 'Sube al menos la versión para modo claro.', 'branding.seal.badUrl': 'Usa una dirección que empiece por https://.',
     'branding.seal.preview': 'Vista previa del pie', 'branding.seal.previewLight': 'Modo claro', 'branding.seal.previewDark': 'Modo oscuro', 'branding.seal.none': 'Sin sello',
     'branding.preview': 'Vista previa', 'branding.preview.link': 'Enlace de ejemplo',
+    'branding.design.legend': 'Diseño', 'branding.design': 'Diseño Kuraka completo',
+    'branding.design.help': 'Si lo desactivas se aplica «Acople»: la aplicación conserva su propio diseño con los colores y la marca de Kuraka.',
+    'branding.design.on': 'Diseño Kuraka completo', 'branding.design.off': 'Acople',
     'branding.restore': 'Restaurar valores por defecto', 'branding.restored': 'Valores por defecto restaurados. Guarda para aplicarlos.',
   },
   en: {
@@ -91,6 +94,9 @@ registerMessages({
     'branding.seal.needLight': 'Upload at least the light mode version.', 'branding.seal.badUrl': 'Use an address that starts with https://.',
     'branding.seal.preview': 'Footer preview', 'branding.seal.previewLight': 'Light mode', 'branding.seal.previewDark': 'Dark mode', 'branding.seal.none': 'No seal',
     'branding.preview': 'Preview', 'branding.preview.link': 'Sample link',
+    'branding.design.legend': 'Design', 'branding.design': 'Full Kuraka design',
+    'branding.design.help': 'When off, “Coupled” applies: the app keeps its own design with Kuraka’s colors and brand.',
+    'branding.design.on': 'Full Kuraka design', 'branding.design.off': 'Coupled',
     'branding.restore': 'Restore defaults', 'branding.restored': 'Defaults restored. Save to apply them.',
   },
 });

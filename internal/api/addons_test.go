@@ -82,7 +82,11 @@ func TestAddonBranding(t *testing.T) {
 		if app == "desk" {
 			wantName = "Desk"
 		}
-		if len(got) != 7 || got["name"] != wantName || got["logo"] != logo || got["icon"] != logo ||
+		wantLen := 7
+		if app == "stalwart" {
+			wantLen = 10
+		}
+		if len(got) != wantLen || got["name"] != wantName || got["logo"] != logo || got["icon"] != logo ||
 			got["color"] != "#123456" || got["disabled"] != false ||
 			w.Header().Get("Cache-Control") != "public, max-age=300" || w.Header().Get("Content-Type") != "application/json" {
 			t.Fatalf("%s branding: %v %v", app, got, w.Header())
@@ -90,6 +94,24 @@ func TestAddonBranding(t *testing.T) {
 		if app == "desk" && (got["gradient_from"] != "" || got["gradient_to"] != "") {
 			t.Fatalf("desk colors: %v", got)
 		}
+	}
+	got := object(t, addonRequest(t, h, "GET", "/_kuraka/addon/stalwart.json", "", 200).Body.Bytes())
+	if got["style"] != "full" || got["palette"] != "oxido" || got["mode"] != "system" {
+		t.Fatalf("default design: %v", got)
+	}
+	h.root.do("PUT", "/branding/stalwart", map[string]any{"name": "Mail", "full_design": false}, 200)
+	h.root.do("PUT", "/branding/kuraka", map[string]any{"theme": "custom", "color": "#123456", "mode": "light"}, 200)
+	got = object(t, addonRequest(t, h, "GET", "/_kuraka/addon/stalwart.json", "", 200).Body.Bytes())
+	if got["style"] != "coupled" || got["palette"] != "oxido" || got["mode"] != "light" {
+		t.Fatalf("coupled design: %v", got)
+	}
+	h.root.do("PUT", "/branding/kuraka", map[string]any{"theme": "lapis", "mode": "dark"}, 200)
+	got = object(t, addonRequest(t, h, "GET", "/_kuraka/addon/stalwart.json", "", 200).Body.Bytes())
+	if got["palette"] != "lapis" || got["mode"] != "dark" {
+		t.Fatalf("lapis design: %v", got)
+	}
+	if desk := object(t, addonRequest(t, h, "GET", "/_kuraka/addon/desk.json", "", 200).Body.Bytes()); desk["style"] != nil {
+		t.Fatalf("desk.json carries a style: %v", desk)
 	}
 	w := addonRequest(t, h, "GET", "/_kuraka/addon/stalwart.css", "", 200)
 	for _, want := range []string{":root{", "--kuraka-color:#123456;", "--kuraka-color-hover:hsl(",
@@ -161,7 +183,11 @@ func TestAddonDisabledAndAdmin(t *testing.T) {
 			for _, ext := range []string{"js", "css", "json"} {
 				w := addonRequest(t, h, "GET", "/_kuraka/addon/"+app+"."+ext, "", 200)
 				if ext == "json" {
-					if got := object(t, w.Body.Bytes()); len(got) != 7 || got["disabled"] != disabled {
+					wantLen := 7
+					if app == "stalwart" {
+						wantLen = 10
+					}
+					if got := object(t, w.Body.Bytes()); len(got) != wantLen || got["disabled"] != disabled {
 						t.Fatal(got)
 					}
 				} else if disabled && w.Body.String() != "/* kuraka addon disabled */" {

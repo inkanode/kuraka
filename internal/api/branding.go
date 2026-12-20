@@ -15,6 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/InkaNode/kuraka/internal/libredesk"
 	"github.com/InkaNode/kuraka/internal/store"
 )
 
@@ -61,6 +62,50 @@ func resolveBranding(app string, tenant, global map[string]store.Branding) store
 		out.Seal, out.SealLight, out.SealDark, out.SealURL = "", "", "", ""
 	}
 	return out
+}
+
+// resolveFullDesign is the effective full_design of "desk" (tenant, then
+// global) or "stalwart" (global): true unless an explicit false is found first.
+func resolveFullDesign(app string, tenant, global map[string]store.Branding) bool {
+	layers := []store.Branding{tenant[app], global[app]}
+	if app == "stalwart" {
+		layers = layers[1:]
+	}
+	for _, l := range layers {
+		if l.FullDesign != nil {
+			return *l.FullDesign
+		}
+	}
+	return true
+}
+
+// deskStyle is the Kuraka design an app gets: full_design as "full" or
+// "coupled", and the palette and mode of the scope's Kuraka panel theme.
+// frugal: a custom panel theme maps to the oxido palette, because the apps
+// only ship oxido and lapis; its own colors reach them through the brand color.
+func (s *Server) deskStyle(ctx context.Context, app string, tenantID *int64) (libredesk.DeskStyle, error) {
+	global, err := s.st.GetBranding(ctx, nil)
+	if err != nil {
+		return libredesk.DeskStyle{}, err
+	}
+	var tenant map[string]store.Branding
+	if tenantID != nil {
+		if tenant, err = s.st.GetBranding(ctx, tenantID); err != nil {
+			return libredesk.DeskStyle{}, err
+		}
+	}
+	out := libredesk.DeskStyle{Style: "coupled", Palette: "oxido", Mode: "system"}
+	if resolveFullDesign(app, tenant, global) {
+		out.Style = "full"
+	}
+	k := resolveBranding("kuraka", tenant, global)
+	if k.Theme == "lapis" {
+		out.Palette = "lapis"
+	}
+	if k.Mode == "light" || k.Mode == "dark" {
+		out.Mode = k.Mode
+	}
+	return out, nil
 }
 
 // resolvedBranding returns the app's branding for a tenant (nil: global),
@@ -200,6 +245,17 @@ func (s *Server) updateBranding(_ http.ResponseWriter, r *http.Request) (any, er
 	if err := validateThemeSeal(app, b); err != nil {
 		return nil, err
 	}
+	if b.FullDesign != nil && app != "desk" && app != "stalwart" {
+		return nil, invalid("full_design: only Libredesk and Stalwart branding apply")
+	}
+	var before store.Branding
+	if app == "kuraka" {
+		prev, err := s.st.GetBranding(r.Context(), tenant)
+		if err != nil {
+			return nil, err
+		}
+		before = prev[app]
+	}
 	for _, id := range []string{b.Logo, b.Icon, b.Banner, b.SealLight, b.SealDark} {
 		if id == "" {
 			continue
@@ -226,7 +282,8 @@ func (s *Server) updateBranding(_ http.ResponseWriter, r *http.Request) (any, er
 		s.log.Warn("branding asset cleanup failed", "error", err)
 	}
 	desks := []deskBranding{}
-	if app == "default" || app == "desk" {
+	// A Kuraka theme or mode change also reaches the helpdesks' design.
+	if app == "default" || app == "desk" || app == "kuraka" && (before.Theme != b.Theme || before.Mode != b.Mode) {
 		desks = s.pushDeskBranding(r.Context(), tenant)
 	}
 	return map[string]any{"saved": b, "desks": desks}, nil
@@ -274,8 +331,9 @@ type deskBranding struct {
 	Error string `json:"error,omitempty"`
 }
 
-// pushDeskBranding applies the resolved desk branding to every ready
-// helpdesk in scope (nil: all). Failures are reported, never returned.
+// pushDeskBranding applies the resolved desk branding to every ready helpdesk
+// in scope. Global updates (nil) include all tenants because they can inherit
+// global branding and design settings. Failures are reported, never returned.
 func (s *Server) pushDeskBranding(ctx context.Context, tenant *int64) []deskBranding {
 	out := []deskBranding{}
 	rows, err := s.st.ListHelpdesks(ctx, tenant)
@@ -302,23 +360,44 @@ func (s *Server) pushDeskBranding(ctx context.Context, tenant *int64) []deskBran
 	return out
 }
 
-// applyDeskBranding sends the helpdesk's resolved name, logo and favicon, and
-// the public address of a helpdesk Kuraka provisioned as its Root URL.
-// Nothing is sent when all are empty, so Libredesk keeps its own.
+// deskStyler is a helpdesk client that also writes the Kuraka design settings.
+type deskStyler interface {
+	ApplyBrandingStyle(context.Context, string, string, string, string, *libredesk.DeskStyle) error
+}
+
+// applyDeskBranding sends the helpdesk's resolved name, logo and favicon, the
+// public address of a helpdesk Kuraka provisioned as its Root URL and, for
+// clients that support it, the Kuraka design. Nothing is sent when the brand is
+// empty and the client cannot take the design, so Libredesk keeps its own.
 func (s *Server) applyDeskBranding(ctx context.Context, h store.Helpdesk) (bool, error) {
 	b, err := s.resolvedBranding(ctx, "desk", &h.TenantID)
 	root := ""
 	if deskContainer(h) != "" {
 		root = deskURL(h)
 	}
-	if err != nil || b.Name == "" && b.Logo == "" && b.Icon == "" && root == "" {
+	if err != nil {
 		return false, err
 	}
+	empty := b.Name == "" && b.Logo == "" && b.Icon == "" && root == ""
 	client, err := s.helpdeskClient(h)
+	styler, styled := client.(deskStyler)
+	if err != nil {
+		if empty {
+			return false, nil
+		}
+		return true, err
+	}
+	if empty && !styled {
+		return false, nil
+	}
+	if !styled {
+		return true, client.ApplyBranding(ctx, b.Name, b.Logo, b.Icon, root)
+	}
+	style, err := s.deskStyle(ctx, "desk", &h.TenantID)
 	if err != nil {
 		return true, err
 	}
-	return true, client.ApplyBranding(ctx, b.Name, b.Logo, b.Icon, root)
+	return true, styler.ApplyBrandingStyle(ctx, b.Name, b.Logo, b.Icon, root, &style)
 }
 
 // createBrandingAsset stores an image sent as a base64 data URL. The

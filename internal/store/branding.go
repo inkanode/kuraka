@@ -29,6 +29,10 @@ type Branding struct {
 	SealLight string `json:"seal_light,omitempty"`
 	SealDark  string `json:"seal_dark,omitempty"`
 	SealURL   string `json:"seal_url,omitempty"`
+	// FullDesign (apps "desk" and "stalwart"): true applies the full Kuraka
+	// design, false the "Acople" one (the app's own look with Kuraka colors and
+	// brand). nil: not set.
+	FullDesign *bool `json:"full_design,omitempty"`
 }
 
 // brandingScope is the unique index key: 0 for global, never a tenant id.

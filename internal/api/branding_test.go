@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/InkaNode/kuraka/internal/libredesk"
 	"github.com/InkaNode/kuraka/internal/store"
 )
 
@@ -363,5 +366,159 @@ func TestPublicBrandingThemeSeal(t *testing.T) {
 	}
 	if got := object(t, anon.do("GET", "/branding/stalwart", nil, 200)); len(got) != 1 || got["name"] != "Inka Mail" {
 		t.Fatalf("stalwart: %v", got)
+	}
+}
+
+func TestResolveFullDesign(t *testing.T) {
+	on, off := true, false
+	for _, c := range []struct {
+		name           string
+		app            string
+		tenant, global map[string]store.Branding
+		want           bool
+	}{
+		{"nothing set", "desk", nil, nil, true},
+		{"global off", "desk", nil, map[string]store.Branding{"desk": {FullDesign: &off}}, false},
+		{"tenant overrides global", "desk", map[string]store.Branding{"desk": {FullDesign: &on}}, map[string]store.Branding{"desk": {FullDesign: &off}}, true},
+		{"tenant off over global on", "desk", map[string]store.Branding{"desk": {FullDesign: &off}}, map[string]store.Branding{"desk": {FullDesign: &on}}, false},
+		{"tenant unset takes global", "desk", map[string]store.Branding{"desk": {Name: "x"}}, map[string]store.Branding{"desk": {FullDesign: &off}}, false},
+		{"stalwart global", "stalwart", nil, map[string]store.Branding{"stalwart": {FullDesign: &off}}, false},
+		{"stalwart ignores tenant", "stalwart", map[string]store.Branding{"stalwart": {FullDesign: &off}}, nil, true},
+	} {
+		if got := resolveFullDesign(c.app, c.tenant, c.global); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestBrandingFullDesignValidation(t *testing.T) {
+	h := newHarness(t, true)
+	tenant := h.tenant("Acme")
+	for _, path := range []string{"/branding/kuraka", "/branding/default", fmt.Sprintf("/branding/stalwart?tenant=%d", tenant)} {
+		assertCode(t, h.root.do("PUT", path, map[string]any{"full_design": false}, 422), "invalid_input")
+	}
+	for _, path := range []string{"/branding/desk", fmt.Sprintf("/branding/desk?tenant=%d", tenant), "/branding/stalwart"} {
+		out := object(t, h.root.do("PUT", path, map[string]any{"full_design": false}, 200))
+		if saved := out["saved"].(map[string]any); saved["full_design"] != false {
+			t.Fatalf("%s saved: %v", path, saved)
+		}
+	}
+	global, err := h.st.GetBranding(context.Background(), nil)
+	if err != nil || global["desk"].FullDesign == nil || *global["desk"].FullDesign || global["stalwart"].FullDesign == nil {
+		t.Fatalf("stored: %+v %v", global, err)
+	}
+}
+
+// styledHelpdesk is a helpdesk that also takes the Kuraka design.
+type styledHelpdesk struct {
+	*fakeHelpdesk
+	styles []libredesk.DeskStyle
+}
+
+func (f *styledHelpdesk) ApplyBrandingStyle(_ context.Context, name, logo, favicon, root string, style *libredesk.DeskStyle) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.styles = append(f.styles, *style)
+	return nil
+}
+
+func TestDeskStylePush(t *testing.T) {
+	h, _, hd := integrations(t)
+	sd := &styledHelpdesk{fakeHelpdesk: hd}
+	h.s.newHelpdesk = func(string, string, string) HelpdeskAPI { return sd }
+	acme, other := h.tenant("Acme"), h.tenant("Other")
+	helpdesk(t, h.root, acme)
+	helpdesk(t, h.root, other)
+	last := func() libredesk.DeskStyle { return sd.styles[len(sd.styles)-1] }
+
+	h.root.do("PUT", "/branding/desk", map[string]any{"full_design": false}, 200)
+	if len(sd.styles) != 2 || last() != (libredesk.DeskStyle{Style: "coupled", Palette: "oxido", Mode: "system"}) {
+		t.Fatalf("global full_design push: %v", sd.styles)
+	}
+	// A tenant override wins; only that tenant is pushed.
+	sd.styles = nil
+	h.root.do("PUT", fmt.Sprintf("/branding/desk?tenant=%d", acme), map[string]any{"full_design": true}, 200)
+	if len(sd.styles) != 1 || last().Style != "full" {
+		t.Fatalf("tenant full_design push: %v", sd.styles)
+	}
+	// A Kuraka theme or mode change re-syncs every helpdesk, with lapis and the mode.
+	sd.styles = nil
+	h.root.do("PUT", "/branding/kuraka", map[string]any{"theme": "lapis", "mode": "dark"}, 200)
+	styles := map[string]bool{}
+	for _, got := range sd.styles {
+		if got.Palette != "lapis" || got.Mode != "dark" {
+			t.Fatalf("theme push: %v", sd.styles)
+		}
+		styles[got.Style] = true
+	}
+	if len(sd.styles) != 2 || !styles["full"] || !styles["coupled"] {
+		t.Fatalf("theme push: %v", sd.styles)
+	}
+	// Anything else about Kuraka's brand does not.
+	sd.styles = nil
+	h.root.do("PUT", "/branding/kuraka", map[string]any{"theme": "lapis", "mode": "dark", "name": "Inka"}, 200)
+	if len(sd.styles) != 0 {
+		t.Fatalf("name-only change pushed: %v", sd.styles)
+	}
+	// A custom theme maps to oxido.
+	h.root.do("PUT", fmt.Sprintf("/branding/kuraka?tenant=%d", acme), map[string]any{"theme": "custom", "color": "#123456"}, 200)
+	if len(sd.styles) != 1 || last() != (libredesk.DeskStyle{Style: "full", Palette: "oxido", Mode: "dark"}) {
+		t.Fatalf("custom theme push: %v", sd.styles)
+	}
+}
+
+func TestTenantHelpdeskInheritsGlobalThemeChange(t *testing.T) {
+	h := newHarness(t, true)
+	tenant := h.tenant("Acme")
+	h.root.do("PUT", "/branding/kuraka", map[string]string{"theme": "oxido"}, 200)
+
+	palettes := make(chan string, 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/inboxes", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("GET /api/v1/settings/general", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"status":"success","data":{"app.kuraka_style":"full","app.kuraka_palette":"oxido","app.kuraka_mode":"system"}}`)
+	})
+	mux.HandleFunc("PUT /api/v1/settings/general", func(w http.ResponseWriter, r *http.Request) {
+		var settings map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&settings); err != nil {
+			t.Errorf("decode Libredesk settings: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		select {
+		case palettes <- settings["app.kuraka_palette"]:
+		default:
+			t.Error("unexpected extra Libredesk settings update")
+		}
+		io.WriteString(w, `{"status":"success","data":true}`)
+	})
+	desk := httptest.NewServer(mux)
+	defer desk.Close()
+	h.root.do("POST", "/helpdesks", map[string]any{
+		"tenant_id": tenant, "name": "Support", "url": desk.URL,
+		"api_key": "test-key", "api_secret": "test-secret",
+	}, 201)
+
+	h.root.do("PUT", "/branding/kuraka", map[string]string{"theme": "lapis"}, 200)
+	select {
+	case got := <-palettes:
+		if got != "lapis" {
+			t.Fatalf("app.kuraka_palette = %q, want lapis", got)
+		}
+	default:
+		t.Fatal("tenant helpdesk did not receive a settings update")
+	}
+}
+
+func TestDeskStyleSkippedForUnstyledClients(t *testing.T) {
+	h, _, hd := integrations(t)
+	tenant := h.tenant("Acme")
+	helpdesk(t, h.root, tenant)
+	h.root.do("PUT", "/branding/desk", map[string]any{"full_design": false}, 200)
+	h.root.do("PUT", "/branding/kuraka", map[string]any{"theme": "lapis"}, 200)
+	if len(hd.branding) != 0 {
+		t.Fatalf("pushed to a client without style support: %v", hd.branding)
 	}
 }

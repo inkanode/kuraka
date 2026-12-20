@@ -5,19 +5,20 @@ import { t } from '../core/i18n.js';
 import { icon } from '../core/icons.js';
 import { loadBranding } from '../core/branding.js';
 import { deriveCustom, contrast } from '../core/theme.js';
-import { button, checkbox, field, textInput, select, tabs, spinner, errorBox, badge, toast, confirmDialog } from '../core/ui.js';
+import { button, checkbox, switchField, field, textInput, select, tabs, spinner, errorBox, badge, toast, confirmDialog } from '../core/ui.js';
 
 const APPS = ['default', 'kuraka', 'stalwart', 'desk'];
 const THEMED = ['default', 'kuraka'];
-const KINDS = { desk: ['name', 'logo', 'icon'], stalwart: ['name', 'logo', 'icon', 'banner', 'color', 'gradient'] };
+const KINDS = { desk: ['design', 'name', 'logo', 'icon'], stalwart: ['design', 'name', 'logo', 'icon', 'banner', 'color', 'gradient'] };
 const THEMED_KINDS = ['theme', 'mode', 'color', 'accent', 'name', 'logo', 'icon', 'banner', 'gradient', 'seal'];
 const KEYS = {
   name: ['name'], logo: ['logo'], icon: ['icon'], banner: ['banner'], color: ['color'], gradient: ['gradient_from', 'gradient_to'],
   theme: ['theme'], mode: ['mode'], accent: ['accent_color'], seal: ['seal', 'seal_light', 'seal_dark', 'seal_url'],
+  design: ['full_design'],
 };
 const LABELS = { name: 'branding.field.name', logo: 'branding.field.logo', icon: 'branding.field.icon', banner: 'branding.field.banner', color: 'branding.field.color',
-  gradient: 'branding.field.gradient', theme: 'branding.theme', mode: 'branding.mode', accent: 'branding.field.accent_color', seal: 'branding.seal' };
-const SECTIONS = ['theme', 'mode', 'seal'];
+  gradient: 'branding.field.gradient', theme: 'branding.theme', mode: 'branding.mode', accent: 'branding.field.accent_color', seal: 'branding.seal', design: 'branding.design.legend' };
+const SECTIONS = ['theme', 'mode', 'seal', 'design'];
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml';
 const MAX_IMAGE = 512 * 1024;
 // Starting values for colour pickers when nothing is inherited.
@@ -279,7 +280,8 @@ export async function brandingView() {
     toast(t('branding.discarded'));
   }
 
-  const source = app => t(`branding.use.${tenant ? (app === 'default' ? 'global' : 'tenantDefault') : (app === 'default' ? 'original' : 'default')}`);
+  // The design switch inherits from Global (or its original value), never from Default.
+  const source = (app, kind) => t(`branding.use.${kind === 'design' ? (tenant ? 'global' : 'original') : tenant ? (app === 'default' ? 'global' : 'tenantDefault') : (app === 'default' ? 'original' : 'default')}`);
   function inherited(app, key) {
     const { scope: own, global } = data;
     if (!tenant) return app === 'default' ? undefined : own.default?.[key];
@@ -331,6 +333,7 @@ export async function brandingView() {
     }
 
     const sections = [];
+    if (c.design) sections.push(c.design.el);
     if (themed) sections.push(c.theme.el, c.mode.el, colorsSet);
     else if (c.color) sections.push(h('fieldset', { class: 'fs' }, h('legend', {}, t('branding.colors')), c.color.el));
     sections.push(h('fieldset', { class: 'fs' }, h('legend', {}, t('branding.identity')), c.name.el,
@@ -368,13 +371,14 @@ export async function brandingView() {
   // A field that is inherited as a whole (checkbox) or set here.
   function control(app, kind, own, changedHook) {
     const keys = KEYS[kind];
-    const mine = keys.map(key => own[key] || '');
-    const base = keys.map(key => inherited(app, key) || '');
+    // Booleans (full_design) travel as 'true' / 'false'; an unset value is ''.
+    const mine = keys.map(key => (own[key] == null ? '' : String(own[key])));
+    const base = keys.map(key => String(inherited(app, key) ?? ''));
     const section = SECTIONS.includes(kind);
     const legendId = uid('legend');
     const error = h('p', { class: 'error', id: uid('error'), hidden: true, role: 'alert' });
     const fail = message => { error.textContent = message || ''; error.hidden = !message; };
-    const box = checkbox({ label: source(app), checked: !mine.some(Boolean), onChange: () => { fail(null); apply(); changedHook(); } });
+    const box = checkbox({ label: source(app, kind), checked: !mine.some(Boolean), onChange: () => { fail(null); apply(); changedHook(); } });
     const inherit = box.querySelector('input');
     const hint = h('p', { class: 'help' });
     const part = MAKE[kind === 'accent' ? 'color' : kind]({ keys, mine, base, legendId, fail, changed: changedHook, label: t(LABELS[kind]) });
@@ -389,7 +393,8 @@ export async function brandingView() {
     const el = h('fieldset', { class: section ? 'fs' : 'brand-field stack gap-1' }, label, box, part.nodes, hint, error);
     return {
       el,
-      value: () => (inherit.checked ? {} : Object.fromEntries(keys.map((key, index) => [key, part.read()[index]]).filter(([, value]) => value))),
+      value: () => (inherit.checked ? {} : Object.fromEntries(keys.map((key, index) => [key, part.read()[index]]).filter(([, value]) => value)
+        .map(([key, value]) => [key, kind === 'design' ? value === 'true' : value]))),
       live: () => Object.fromEntries(keys.map((key, index) => [key, inherit.checked ? base[index] : part.read()[index]])),
       valid: report => {
         if (inherit.checked) return true;
@@ -435,6 +440,14 @@ export async function brandingView() {
       const group = radios({ name: uid('mode'), options, current: mine[0] || base[0] || 'system', labelledby: legendId, className: 'seg-radio', onChange: () => onChange(),
         render: option => [icon(option.icon, { size: 16 }), h('span', {}, t(`theme.${option.value}`))] });
       return { nodes: [group.el, h('p', { class: 'help' }, t('branding.mode.help'))], read: () => [group.read()], lock(flag, values) { group.lock(flag); if (flag) group.set(values[0] || 'system'); }, describe: values => t(`theme.${values[0]}`) };
+    },
+    design({ mine, base, changed: onChange }) {
+      const on = values => (values[0] || 'true') === 'true';
+      const sw = switchField({ label: t('branding.design'), checked: on(mine[0] ? mine : base), onChange: () => onChange() });
+      const input = sw.querySelector('input');
+      return { nodes: [sw, h('p', { class: 'help' }, t('branding.design.help'))], read: () => [String(input.checked)],
+        lock(flag, values) { input.disabled = flag; if (flag) input.checked = on(values); },
+        describe: values => t(on(values) ? 'branding.design.on' : 'branding.design.off') };
     },
     image({ mine, base, legendId, fail, changed: onChange }) {
       const zone = dropZone({ id: mine[0], labelledby: legendId, onChange, fail });
