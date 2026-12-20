@@ -7,7 +7,7 @@ while IFS= read -r -d '' file; do
   node --check "$file"
 done < <(find web/static -type d -name vendor -prune -o -type f -name '*.js' -print0)
 
-pattern='innerHTML|outerHTML|insertAdjacentHTML|style="|\.style\b|https?://(?!www\.w3\.org)'
+pattern='innerHTML|outerHTML|insertAdjacentHTML|style="|\.style\b(?!\.(?:set|remove)Property\()|https?://(?!www\.w3\.org|[.\x27\x60])'
 failed=0
 while IFS= read -r -d '' file; do
   # Keep line numbers from the original file; exempt only the Lucide license
@@ -17,7 +17,8 @@ while IFS= read -r -d '' file; do
     exit "$status"
   fi
   if (( status == 0 )); then
-    # Allow CSSOM access for branding variables and tooltip coordinates.
+    # Allow CSSOM access for branding variables and tooltip coordinates;
+    # the pattern also skips style.setProperty/removeProperty and a bare https:// in text.
     # The CSP allows setProperty and blocks inline style attributes.
     if violations=$(printf '%s\n' "$matches" | grep -vP '^[^:]+:[0-9]+:\s*//\s*Lucide icons, ISC license\.' |
       grep -vP '^web/static/assets/core/branding\.js:[0-9]+:\s*const style = document\.documentElement\.style;$' |
