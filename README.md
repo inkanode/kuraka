@@ -77,7 +77,7 @@ You need a VPS with 2 GB of RAM or more, Docker with Compose, ports 25, 80, 443,
 
 ## Versions
 
-### 0.7.0 (unreleased, current)
+### 0.7.0 (2026-12-20, current)
 
 This release brings the new brand, a Home page with the whole panel at a glance and an Appearance page for themes, colors and the footer seal.
 
