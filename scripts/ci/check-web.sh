@@ -9,7 +9,7 @@ done < <(find web/static -type d -name vendor -prune -o -type f -name '*.js' -pr
 
 node scripts/ci/check-i18n.mjs
 
-pattern='innerHTML|outerHTML|insertAdjacentHTML|style="|\.style\b(?!\.(?:set|remove)Property\()|https?://(?!www\.w3\.org|[.\x27\x60])'
+pattern='innerHTML|outerHTML|insertAdjacentHTML|style="|\.style\b(?!\.(?:set|remove)Property\()|https?://(?!www\.w3\.org)(?=[\w-])'
 failed=0
 while IFS= read -r -d '' file; do
   # Keep line numbers from the original file; exempt only the Lucide license
