@@ -1,0 +1,562 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CroaBeast <66433837+CroaBeast@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 20:30:49 -0500
+Subject: [PATCH] feat(style): Kuraka full design view, sidebar and panel
+ motion
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, views change without an exit, the sidebar selection jumps between items, the details panel opens and closes at once and CC, BCC, signature, merged bar and grouped activity fold only in Chromium.
+Kuraka-Missing-Es: Con el diseño completo activado, las vistas cambian sin salida, la selección de la barra lateral salta entre elementos, el panel de detalles se abre y cierra de golpe y CC, CCO, firma, barra de unión y actividad agrupada solo se pliegan en Chromium.
+Kuraka-Adds-En: The leaving view fades out in 200 ms before the next enters in 360 ms, one selection indicator per sidebar section that slides to the active item, the details panel slides when toggled (not while dragged), folds on grid-template-rows that animate in every browser and values that fade in (200 ms) in the priority, agent and team menus; only when the design is full.
+Kuraka-Adds-Es: La vista que sale se desvanece en 200 ms antes de que entre la siguiente en 360 ms, un indicador de selección por sección de la barra lateral que se desliza al elemento activo, el panel de detalles se desliza al abrirlo o cerrarlo (no al arrastrarlo), pliegues con grid-template-rows que se animan en todos los navegadores y valores que aparecen con un fundido (200 ms) en los menús de prioridad, agente y equipo; solo con el diseño completo.
+---
+ frontend/apps/main/src/App.vue                |  8 ++-
+ .../components/combobox/SelectCombobox.vue    | 13 +++-
+ .../main/src/components/sidebar/Sidebar.vue   | 15 +++--
+ .../features/conversation/ReplyBoxContent.vue | 12 +++-
+ .../merge/MergedConversationsBar.vue          |  3 +-
+ .../conversation/message/MessageList.vue      |  2 +
+ .../conversation/ConversationDetailView.vue   | 16 ++++-
+ .../styles/kuraka-full-conversation.scss      | 65 ++++++++++++++-----
+ .../assets/styles/kuraka-full-nav.scss        | 33 ++++++++++
+ frontend/shared-ui/utils/kuraka-motion.js     | 52 +++++++++++----
+ 10 files changed, 177 insertions(+), 42 deletions(-)
+
+diff --git a/frontend/apps/main/src/App.vue b/frontend/apps/main/src/App.vue
+index d5091a74..dbf932c6 100644
+--- a/frontend/apps/main/src/App.vue
++++ b/frontend/apps/main/src/App.vue
+@@ -60,7 +60,12 @@
+           <PageHeader />
+ 
+           <!-- Main content -->
+-          <RouterView class="kuraka-view min-h-0 flex-1" />
++          <!-- The view that leaves fades out (200 ms, full design only); the next one enters in 360 ms. -->
++          <RouterView v-slot="{ Component }">
++            <Transition mode="out-in" :css="false" @leave="leaveView">
++              <component :is="Component" class="kuraka-view min-h-0 flex-1" />
++            </Transition>
++          </RouterView>
+         </div>
+         <ViewForm v-model:openDialog="openCreateViewForm" v-model:view="view" />
+       </Sidebar>
+@@ -86,6 +91,7 @@
+ import { onMounted, ref, watch } from 'vue'
+ import { useStorage } from '@vueuse/core'
+ import { RouterView } from 'vue-router'
++import { leaveView } from '@shared-ui/utils/kuraka-motion.js'
+ import { useUserStore } from './stores/user'
+ import { initWS } from './websocket.js'
+ import { EMITTER_EVENTS } from './constants/emitterEvents.js'
+diff --git a/frontend/apps/main/src/components/combobox/SelectCombobox.vue b/frontend/apps/main/src/components/combobox/SelectCombobox.vue
+index 514eb4a1..539106cf 100644
+--- a/frontend/apps/main/src/components/combobox/SelectCombobox.vue
++++ b/frontend/apps/main/src/components/combobox/SelectCombobox.vue
+@@ -44,7 +44,12 @@
+     <!-- Selected -->
+     <template #selected="{ selected }">
+       <div class="flex items-center gap-2 min-w-0">
+-        <div v-if="selected" class="flex items-center gap-2 min-w-0">
++        <div
++          v-if="selected"
++          :key="normalizedValue"
++          class="flex items-center gap-2 min-w-0"
++          :class="{ 'kuraka-value-swap': valueChanged }"
++        >
+           <!--USER -->
+           <div v-if="type === 'user'" class="relative flex shrink-0">
+             <Avatar class="w-7 h-7">
+@@ -79,7 +84,7 @@
+ </template>
+ 
+ <script setup>
+-import { computed } from 'vue'
++import { computed, ref, watch } from 'vue'
+ import { Avatar, AvatarImage, AvatarFallback } from '@shared-ui/components/ui/avatar'
+ import ComboBox from '@shared-ui/components/ui/combobox/ComboBox.vue'
+ import StatusIcon from '@shared-ui/components/StatusIcon.vue'
+@@ -109,6 +114,10 @@ const props = defineProps({
+ 
+ const normalizedValue = computed(() => String(props.modelValue || ''))
+ 
++// Full design: a value that changes fades in (200 ms); the first value shows without motion.
++const valueChanged = ref(false)
++watch(normalizedValue, () => { valueChanged.value = true })
++
+ const isCurrentUser = (item) => {
+   return (
+     props.type === 'user' &&
+diff --git a/frontend/apps/main/src/components/sidebar/Sidebar.vue b/frontend/apps/main/src/components/sidebar/Sidebar.vue
+index 73b9a652..015efbc1 100644
+--- a/frontend/apps/main/src/components/sidebar/Sidebar.vue
++++ b/frontend/apps/main/src/components/sidebar/Sidebar.vue
+@@ -66,6 +66,7 @@ import { filterNavItems } from '@main/utils/nav-permissions'
+ import { permissions } from '@main/constants/permissions'
+ import { useDocumentVisibility, useIntervalFn, useStorage } from '@vueuse/core'
+ import { computed, ref, watch } from 'vue'
++import { useSlideIndicator } from '@shared-ui/utils/kuraka-motion'
+ import { useI18n } from 'vue-i18n'
+ import { useUserStore } from '@main/stores/user'
+ import { useConversationStore } from '@main/stores/conversation'
+@@ -84,6 +85,10 @@ const route = useRoute()
+ const { t } = useI18n()
+ const emit = defineEmits(['createView', 'editView', 'deleteView', 'createConversation'])
+ 
++// Full design: one indicator per section slides to the active item (the sub-item over its open parent).
++const navContent = ref(null)
++useSlideIndicator(navContent, "[data-sidebar='menu-button'][data-active='true'], [data-sidebar='menu-sub-button'][data-active='true']", { deepest: true })
++
+ const isActiveParent = (parentHref) => {
+   return route.path.startsWith(parentHref)
+ }
+@@ -190,7 +195,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
+     >
+       <Sidebar collapsible="offcanvas" class="sidebar-secondary">
+         <SidebarSectionHeader :title="t('globals.terms.contact', 2)" />
+-        <SidebarContent>
++        <SidebarContent ref="navContent" class="kuraka-nav-scroll">
+           <MobileDrawerNav />
+           <SidebarGroup>
+             <SidebarMenu>
+@@ -219,7 +224,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
+     >
+       <Sidebar collapsible="offcanvas" class="sidebar-secondary">
+         <SidebarSectionHeader :title="t('globals.terms.report', 2)" />
+-        <SidebarContent>
++        <SidebarContent ref="navContent" class="kuraka-nav-scroll">
+           <MobileDrawerNav />
+           <SidebarGroup>
+             <SidebarMenu>
+@@ -247,7 +252,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
+             <span>({{ settingsStore.settings['app.version'] }})</span>
+           </template>
+         </SidebarSectionHeader>
+-        <SidebarContent>
++        <SidebarContent ref="navContent" class="kuraka-nav-scroll">
+           <MobileDrawerNav />
+           <SidebarGroup>
+             <SidebarMenu>
+@@ -307,7 +312,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
+     <template v-if="isActiveParent('/account')">
+       <Sidebar collapsible="offcanvas" class="sidebar-secondary">
+         <SidebarSectionHeader :title="t('globals.terms.account')" />
+-        <SidebarContent>
++        <SidebarContent ref="navContent" class="kuraka-nav-scroll">
+           <MobileDrawerNav />
+           <SidebarGroup>
+             <SidebarMenu>
+@@ -345,7 +350,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
+         </SidebarSectionHeader>
+         <KurakaInboxSwitcher />
+ 
+-        <SidebarContent>
++        <SidebarContent ref="navContent" class="kuraka-nav-scroll">
+           <MobileDrawerNav />
+           <SidebarGroup>
+             <SidebarMenu>
+diff --git a/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue b/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue
+index 214ba0a4..9122801f 100644
+--- a/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue
++++ b/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue
+@@ -98,7 +98,8 @@
+           </div>
+         </div>
+         <Transition name="kuraka-fold" :css="kurakaFull">
+-        <div v-if="showCc" :class="RECIPIENT_ROW_CLASS">
++        <div v-if="showCc" class="kuraka-fold-box kuraka-fold-sub contents col-span-2"><div class="kuraka-fold-in contents">
++        <div :class="RECIPIENT_ROW_CLASS">
+           <label :for="`${recipientId}-cc`" :class="RECIPIENT_LABEL_CLASS">{{ $t('replyBox.cc') }}</label>
+           <div class="flex min-w-0 items-center gap-2">
+             <Input
+@@ -122,9 +123,11 @@
+             </Button>
+           </div>
+         </div>
++        </div></div>
+         </Transition>
+         <Transition name="kuraka-fold" :css="kurakaFull">
+-        <div v-if="showBcc" :class="RECIPIENT_ROW_CLASS">
++        <div v-if="showBcc" class="kuraka-fold-box kuraka-fold-sub contents col-span-2"><div class="kuraka-fold-in contents">
++        <div :class="RECIPIENT_ROW_CLASS">
+           <label :for="`${recipientId}-bcc`" :class="RECIPIENT_LABEL_CLASS">{{ $t('replyBox.bcc') }}</label>
+           <div class="flex min-w-0 items-center gap-2">
+             <Input
+@@ -148,6 +151,7 @@
+             </Button>
+           </div>
+         </div>
++        </div></div>
+         </Transition>
+       </div>
+ 
+@@ -187,7 +191,8 @@
+ 
+     <div v-if="messageType === 'reply' && inboxSignature" class="mt-2 space-y-1 text-sm">
+       <Transition name="kuraka-fold" :css="kurakaFull">
+-      <div v-if="!noSignature" class="max-h-24 overflow-auto border-t border-border pt-2">
++      <div v-if="!noSignature" class="kuraka-fold-box contents"><div class="kuraka-fold-in contents">
++      <div class="max-h-24 overflow-auto border-t border-border pt-2">
+         <div class="text-muted-foreground">{{ $t('inbox.signature') }}</div>
+         <Letter
+           v-if="conversationStore.replyChannel === 'email'"
+@@ -197,6 +202,7 @@
+         />
+         <div v-else class="whitespace-pre-wrap break-words">{{ inboxSignature }}</div>
+       </div>
++      </div></div>
+       </Transition>
+       <label class="inline-flex items-center gap-2">
+         <input
+diff --git a/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue b/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue
+index 9e4c5a8e..aa8f62f4 100644
+--- a/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue
++++ b/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue
+@@ -1,7 +1,7 @@
+ <template>
+   <Transition name="kuraka-fold" :css="kurakaFull">
++  <div v-if="merged.length" class="kuraka-fold-box contents shrink-0"><div class="kuraka-fold-in contents">
+   <div
+-    v-if="merged.length"
+     class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-1.5 text-xs text-muted-foreground"
+   >
+     <Merge class="size-3.5" aria-hidden="true" />
+@@ -23,6 +23,7 @@
+       </Button>
+     </span>
+   </div>
++  </div></div>
+   </Transition>
+ 
+   <AlertDialog :open="!!pending" @update:open="(v) => { if (!v) pending = null }">
+diff --git a/frontend/apps/main/src/features/conversation/message/MessageList.vue b/frontend/apps/main/src/features/conversation/message/MessageList.vue
+index 8eca4aa3..704dedfb 100644
+--- a/frontend/apps/main/src/features/conversation/message/MessageList.vue
++++ b/frontend/apps/main/src/features/conversation/message/MessageList.vue
+@@ -25,6 +25,7 @@
+               }
+             ]"
+           >
++            <div class="kuraka-act-in contents">
+             <DaySeparator
+               v-if="row.showDaySeparator"
+               :date="row.message.created_at"
+@@ -67,6 +68,7 @@
+               </button>
+               <ActivityMessageBubble v-show="!isCollapsed(row.activityGroup)" :message="row.message" />
+             </div>
++            </div>
+           </div>
+         </TransitionGroup>
+         <div ref="readMarkerEl" class="h-px" />
+diff --git a/frontend/apps/main/src/views/conversation/ConversationDetailView.vue b/frontend/apps/main/src/views/conversation/ConversationDetailView.vue
+index a478edd9..1e332855 100644
+--- a/frontend/apps/main/src/views/conversation/ConversationDetailView.vue
++++ b/frontend/apps/main/src/views/conversation/ConversationDetailView.vue
+@@ -8,7 +8,7 @@
+       v-if="showContent && panelGroupWidth > 0"
+       direction="horizontal"
+       class="h-full min-h-0 transition-opacity duration-200"
+-      :class="{ 'opacity-60': isDimmed }"
++      :class="{ 'opacity-60': isDimmed, 'kuraka-panels-sliding': slidingSidebar }"
+       :inert="isDimmed"
+       @layout="onLayoutChange"
+     >
+@@ -79,6 +79,7 @@ import Conversation from '@main/features/conversation/Conversation.vue'
+ import ConversationSideBar from '@main/features/conversation/sidebar/ConversationSideBar.vue'
+ import { Sheet, SheetContent, SheetTitle } from '@shared-ui/components/ui/sheet'
+ import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@shared-ui/components/ui/resizable'
++import { motionMs } from '@shared-ui/utils/kuraka-motion.js'
+ 
+ const props = defineProps({
+   ticket: String
+@@ -119,6 +120,7 @@ const toggleSidebar = () => {
+     sheetSidebarOpen.value = !sheetSidebarOpen.value
+     return
+   }
++  slideSidebar()
+   if (sidebarOpen.value) {
+     sidebarPanelRef.value?.collapse()
+   } else {
+@@ -126,6 +128,17 @@ const toggleSidebar = () => {
+   }
+ }
+ 
++// The details panel slides only when toggled, never while its handle is dragged.
++const slidingSidebar = ref(false)
++let slideTimer = 0
++const slideSidebar = () => {
++  const duration = motionMs('--duration-base')
++  if (!duration) return
++  clearTimeout(slideTimer)
++  slidingSidebar.value = true
++  slideTimer = setTimeout(() => { slidingSidebar.value = false }, duration)
++}
++
+ const onSidebarCollapse = () => {
+   sidebarOpen.value = false
+ }
+@@ -162,6 +175,7 @@ onMounted(() => {
+ })
+ 
+ onUnmounted(() => {
++  clearTimeout(slideTimer)
+   emitter.off(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE, toggleSidebar)
+ })
+ 
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-conversation.scss b/frontend/shared-ui/assets/styles/kuraka-full-conversation.scss
+index 68cdaff6..67cf8880 100644
+--- a/frontend/shared-ui/assets/styles/kuraka-full-conversation.scss
++++ b/frontend/shared-ui/assets/styles/kuraka-full-conversation.scss
+@@ -26,11 +26,6 @@ $f: ':root[data-kuraka-style="full"]';
+   40% { scale: 1.06; }
+ }
+ 
+-// Folds animate the height of an element that is added or removed (Chromium interpolates auto heights).
+-#{$f} {
+-  interpolate-size: allow-keywords;
+-}
+-
+ // ---------- Panels: one line between the list, the thread and the details, no cards ----------
+ #{$f} .kuraka-conv-panel {
+   border: 0;
+@@ -48,6 +43,11 @@ $f: ':root[data-kuraka-style="full"]';
+   border-width: 0;
+ }
+ 
++// The details panel slides open and shut when toggled (the class is not set while the handle is dragged).
++#{$f} .kuraka-panels-sliding > :is(.kuraka-conv-panel, .kuraka-details-panel) {
++  transition: flex-grow var(--duration-base) var(--ease-out);
++}
++
+ // ---------- Thread: messages enter 40 ms apart (up to 8), a sent message in 360 ms ----------
+ #{$f} .kuraka-msg {
+   animation: kuraka-msg-in var(--duration-base) var(--ease-out) backwards;
+@@ -70,10 +70,14 @@ $f: ':root[data-kuraka-style="full"]';
+   font-family: var(--font-mono);
+ }
+ 
+-// Grouped activity folds in height and opacity.
++// Folds open and shut on grid-template-rows (0fr to 1fr), so they animate in every engine. The fold is a
++// grid of one row; its inner box clips (min-height 0). With «coupled» both boxes are display: contents.
++// Grouped activity: v-show toggles display; it enters from @starting-style and leaves with allow-discrete.
+ #{$f} .kuraka-act {
++  display: grid;
++  grid-template-rows: 1fr;
+   transition:
+-    height var(--duration-base) var(--ease-out),
++    grid-template-rows var(--duration-base) var(--ease-out),
+     opacity var(--duration-base) var(--ease-out),
+     margin var(--duration-base) var(--ease-out),
+     padding var(--duration-base) var(--ease-out),
+@@ -81,11 +85,24 @@ $f: ':root[data-kuraka-style="full"]';
+ }
+ 
+ #{$f} .kuraka-act[style*='display: none'] {
+-  height: 0;
++  grid-template-rows: 0fr;
+   margin-block: 0;
+   padding-block: 0;
+   opacity: 0;
+-  overflow: hidden;
++}
++
++@starting-style {
++  #{$f} .kuraka-act {
++    grid-template-rows: 0fr;
++    opacity: 0;
++  }
++}
++
++#{$f} .kuraka-act > .kuraka-act-in {
++  display: flow-root;
++  min-height: 0;
++  overflow: clip;
++  overflow-clip-margin: 4px;
+ }
+ 
+ #{$f} .kuraka-act-toggle {
+@@ -93,24 +110,42 @@ $f: ':root[data-kuraka-style="full"]';
+ }
+ 
+ // Added and removed blocks (merged bar, CC and BCC, the signature) fold open and shut.
++#{$f} .kuraka-fold-box {
++  display: grid;
++  grid-template-rows: 1fr;
++}
++
++// CC and BCC rows are subgrids of the recipient grid: the fold passes the columns through.
++#{$f} .kuraka-fold-sub {
++  grid-template-columns: subgrid;
++}
++
++#{$f} .kuraka-fold-sub > .kuraka-fold-in {
++  display: grid;
++  grid-template-columns: subgrid;
++  grid-column: 1 / -1;
++}
++
+ #{$f} .kuraka-fold-enter-active,
+ #{$f} .kuraka-fold-leave-active {
+-  overflow: hidden;
+   transition:
+-    height var(--duration-base) var(--ease-out),
++    grid-template-rows var(--duration-base) var(--ease-out),
+     opacity var(--duration-base) var(--ease-out),
+-    margin var(--duration-base) var(--ease-out),
+-    padding var(--duration-base) var(--ease-out);
++    margin var(--duration-base) var(--ease-out);
+ }
+ 
+ #{$f} .kuraka-fold-enter-from,
+ #{$f} .kuraka-fold-leave-to {
+-  height: 0;
++  grid-template-rows: 0fr;
+   margin-block: 0;
+-  padding-block: 0;
+   opacity: 0;
+ }
+ 
++// A value picked in the header's priority, agent and team menus fades in.
++#{$f} .kuraka-value-swap {
++  animation: kuraka-swap-in var(--duration-base) var(--ease-out) backwards;
++}
++
+ // ---------- Reply box: a flat strip under the thread; the note colour fades in ----------
+ #{$f} .kuraka-composer {
+   margin: 0;
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-nav.scss b/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
+index ab59a0e7..bd1c81c0 100644
+--- a/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
++++ b/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
+@@ -121,6 +121,39 @@ $f: ':root[data-kuraka-style="full"]';
+   font-weight: 500;
+ }
+ 
++// One indicator per section slides to the active item; the item itself drops its own background.
++#{$f} .kuraka-nav-scroll {
++  position: relative;
++}
++
++#{$f} .kuraka-nav-scroll::before {
++  content: '';
++  position: absolute;
++  top: 0;
++  left: 0;
++  width: calc(var(--w, 0) * 1px);
++  height: var(--h, 0px);
++  border-radius: var(--radius);
++  background: var(--accent-soft);
++  transform: translate(var(--x, 0px), var(--y, 0px));
++  opacity: 0;
++  pointer-events: none;
++}
++
++#{$f} .kuraka-nav-scroll[data-ind-on]::before {
++  opacity: 1;
++}
++
++#{$f} .kuraka-nav-scroll[data-ind-ready]::before {
++  transition:
++    transform var(--duration-base) var(--ease-out),
++    opacity var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-nav-scroll[data-ind-on] :is([data-sidebar='menu-button'], [data-sidebar='menu-sub-button'])[data-active='true'] {
++  background: transparent;
++}
++
+ #{$f} [data-sidebar='menu-button'] .tabular-nums {
+   font-family: var(--font-mono);
+ }
+diff --git a/frontend/shared-ui/utils/kuraka-motion.js b/frontend/shared-ui/utils/kuraka-motion.js
+index 787f516c..4ef9434e 100644
+--- a/frontend/shared-ui/utils/kuraka-motion.js
++++ b/frontend/shared-ui/utils/kuraka-motion.js
+@@ -90,18 +90,24 @@ export function useAnimatedNumber(source) {
+   return shown
+ }
+ 
+-// Sets --x, --y, --w and --h on `container` from the first descendant matching `selector`, for an
+-// indicator drawn with a pseudo-element that slides to the active tab, row or item with transform.
+-// `data-ind-ready` is set after the first measure so the first placement does not animate.
+-export function useSlideIndicator(container, selector) {
++// Sets --x, --y, --w and --h on `container` from the first descendant matching `selector` (with
++// `deepest`, the last visible one: a sub-item over its open parent), for an indicator drawn with a
++// pseudo-element that slides to the active tab, row or item with transform. `data-ind-ready` is set after
++// the first measure so the first placement does not animate. A container ref that changes (a section
++// swapped by v-if) is followed, and the new one places its indicator without sliding.
++export function useSlideIndicator(container, selector, { deepest = false } = {}) {
+   let observer = null
+   let resize = null
+   let frame = 0
+   let el = null
+ 
++  const find = () => {
++    if (!deepest) return el.querySelector(selector)
++    return [...el.querySelectorAll(selector)].reverse().find((node) => node.getClientRects().length)
++  }
+   const measure = () => {
+     if (!el) return
+-    const active = el.querySelector(selector)
++    const active = find()
+     if (!active) {
+       el.removeAttribute('data-ind-on')
+       return
+@@ -122,11 +128,20 @@ export function useSlideIndicator(container, selector) {
+     frame = requestAnimationFrame(measure)
+   }
+ 
+-  onMounted(() => {
++  const detach = () => {
++    cancelAnimationFrame(frame)
++    observer?.disconnect()
++    resize?.disconnect()
++    observer = resize = el = null
++  }
++  const attach = (target) => {
++    detach()
+     if (!isFullDesign()) return
+-    const target = unref(container)
+     el = target?.$el ?? target
+-    if (!el?.querySelector) return
++    if (!el?.querySelector) {
++      el = null
++      return
++    }
+     observer = new MutationObserver(schedule)
+     observer.observe(el, {
+       subtree: true,
+@@ -137,15 +152,24 @@ export function useSlideIndicator(container, selector) {
+     resize = new ResizeObserver(schedule)
+     resize.observe(el)
+     schedule()
+-  })
+-  onBeforeUnmount(() => {
+-    cancelAnimationFrame(frame)
+-    observer?.disconnect()
+-    resize?.disconnect()
+-  })
++  }
++
++  onMounted(() => attach(unref(container)))
++  watch(() => unref(container), attach, { flush: 'post' })
++  onBeforeUnmount(detach)
+   return { measure: schedule }
+ }
+ 
++// Transition hook for a view that leaves: fades and rises 4 px over --duration-base, then `done`.
++// At once when the design is coupled or motion is reduced.
++export function leaveView(el, done) {
++  const duration = motionMs('--duration-base')
++  if (!duration || !el?.animate) return done()
++  const easing = getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out'
++  el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-4px)' }], { duration, easing, fill: 'forwards' })
++    .finished.then(done, done)
++}
++
+ // FLIP: call `mutate` (it changes the order of the children of `container`), then play each moved
+ // child from its old position to the new one with a transform over --duration-base.
+ export function flip(container, mutate) {

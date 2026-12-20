@@ -1,0 +1,542 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 18:48:33 -0500
+Subject: [PATCH] feat(style): Kuraka tokens, motion and base for the full
+ design
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, Libredesk keeps its own greys, Geist font, tooltips and focus ring.
+Kuraka-Missing-Es: Con el diseño completo activado, Libredesk conserva sus grises, la fuente Geist, los tooltips y el anillo de foco.
+Kuraka-Adds-En: The four Kuraka palette and mode combinations as tokens for every component, a 380 ms colour fade when the theme changes, the motion durations and easing, Outfit and DM Mono typography, themed scrollbars, selection and focus ring, tooltips on the theme surface, and no animation when the system asks for reduced motion; all only when the design is full.
+Kuraka-Adds-Es: Las cuatro combinaciones de paleta y modo de Kuraka como tokens para todos los componentes, un fundido de color de 380 ms al cambiar de tema, las duraciones y curvas de movimiento, la tipografía Outfit y DM Mono, barras de desplazamiento, selección y anillo de foco con el tema, tooltips con la superficie del tema y sin animaciones cuando el sistema pide movimiento reducido; todo solo con el diseño completo.
+---
+ frontend/apps/main/src/main.js                |   1 +
+ frontend/apps/main/src/utils/kuraka-theme.js  |   6 +-
+ .../shared-ui/assets/styles/kuraka-full.scss  | 472 ++++++++++++++++++
+ .../components/ui/tooltip/TooltipContent.vue  |   2 +-
+ 4 files changed, 479 insertions(+), 2 deletions(-)
+ create mode 100644 frontend/shared-ui/assets/styles/kuraka-full.scss
+
+diff --git a/frontend/apps/main/src/main.js b/frontend/apps/main/src/main.js
+index aafebac1..1ce3d725 100644
+--- a/frontend/apps/main/src/main.js
++++ b/frontend/apps/main/src/main.js
+@@ -8,6 +8,7 @@ import api from './api'
+ import { applyKurakaTheme, kurakaColorModeKey } from './utils/kuraka-theme'
+ import '@shared-ui/assets/styles/main.scss'
+ import '@shared-ui/assets/styles/kuraka-brand.scss'
++import '@shared-ui/assets/styles/kuraka-full.scss'
+ import '@shared-ui/utils/string.js'
+ import Root from './Root.vue'
+ 
+diff --git a/frontend/apps/main/src/utils/kuraka-theme.js b/frontend/apps/main/src/utils/kuraka-theme.js
+index d2df76bf..6af8a186 100644
+--- a/frontend/apps/main/src/utils/kuraka-theme.js
++++ b/frontend/apps/main/src/utils/kuraka-theme.js
+@@ -19,7 +19,11 @@ export function applyKurakaTheme(config) {
+     get: () => pick(preference.value, ['light', 'dark', 'auto'], defaultMode),
+     set: (value) => { preference.value = value }
+   })
+-  return useColorMode({ storageRef, disableTransition: style !== 'full' })
++  const mode = useColorMode({ storageRef, disableTransition: style !== 'full' })
++  if (style === 'full') {
++    requestAnimationFrame(() => { root.dataset.kurakaReady = '' })
++  }
++  return mode
+ }
+ 
+ export function useKurakaColorMode() {
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full.scss b/frontend/shared-ui/assets/styles/kuraka-full.scss
+new file mode 100644
+index 00000000..103076d6
+--- /dev/null
++++ b/frontend/shared-ui/assets/styles/kuraka-full.scss
+@@ -0,0 +1,472 @@
++// Libredesk · «Kuraka completo» (design A): the Kuraka foundation.
++// Everything below applies only with data-kuraka-style="full" on <html> (see utils/kuraka-theme.js),
++// so «coupled» (design B) is untouched. The tokens are the four Kuraka combinations (Óxido and
++// Lapislázuli, light and dark) from the approved stage 3 design. Each one also sets Libredesk's HSL
++// tokens, so every component adopts the palette without changes. Part of the sheet is not scoped
++// because CSS cannot scope it: the @property registrations only describe token types and change nothing.
++
++// Registered so the theme change can transition the colours instead of jumping.
++@use 'sass:list';
++
++$colors:
++  color-bg, color-surface, color-surface2, color-border, color-border-strong,
++  color-text, color-muted, color-accent, color-on-accent, color-accent-text,
++  color-accent-hover, color-nav-bg, color-nav-text, color-nav-muted, color-nav-active-bg,
++  color-nav-active-text, color-brand, color-on-brand, color-node, color-focus,
++  color-ok, color-warn, color-danger, color-info, mark-stroke;
++
++$hsl-tokens:
++  background, foreground, foreground-lighter, card, card-foreground,
++  popover, popover-foreground, primary, primary-foreground, secondary,
++  secondary-foreground, muted, muted-foreground, accent, accent-foreground,
++  destructive, destructive-foreground, success, success-foreground, warning,
++  warning-foreground, warning-600, link, border, input,
++  ring, private, canvas, sidebar-background, sidebar-foreground,
++  sidebar-primary, sidebar-primary-foreground, sidebar-accent, sidebar-accent-foreground, sidebar-border,
++  sidebar-ring;
++
++@each $token in $colors {
++  @property --#{$token} {
++    syntax: '<color>';
++    inherits: true;
++    initial-value: #000000;
++  }
++}
++
++// Register the three HSL channels as a list of numbers. The Libredesk aliases
++// and their Tailwind opacity variants still consume hsl(var(--token)).
++@each $token in $hsl-tokens {
++  @property --kuraka-hsl-#{$token} {
++    syntax: '<number>+';
++    inherits: true;
++    initial-value: 0 0 0;
++  }
++}
++
++// Motion, type, shape and the theme transition.
++:root[data-kuraka-style='full'] {
++  --font-sans: 'Outfit', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
++  --font-mono: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
++  --tracking-display: -0.03em;
++  --duration-fast: 120ms;
++  --duration-base: 200ms;
++  --duration-slow: 360ms;
++  --duration-theme: 380ms;
++  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
++  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
++  --radius: 0.5rem;
++  --focus-ring: 2px solid var(--color-focus);
++  --vis-font-family: var(--font-sans);
++
++  @each $token in $hsl-tokens {
++    --#{$token}: var(--kuraka-hsl-#{$token});
++  }
++}
++
++// Let the initial palette settle before enabling transitions.
++:root[data-kuraka-style='full'][data-kuraka-ready] {
++  $transitions: ();
++  @each $token in $colors {
++    $transitions: list.append($transitions, --#{$token} var(--duration-theme) var(--ease-in-out), comma);
++  }
++  @each $token in $hsl-tokens {
++    $transitions: list.append($transitions, --kuraka-hsl-#{$token} var(--duration-theme) var(--ease-in-out), comma);
++  }
++  transition: $transitions;
++}
++
++// Óxido claro
++:root[data-kuraka-style="full"]:not([data-palette="lapis"]):not(.dark) {
++  color-scheme: light;
++  --color-bg: #F7F4EF;
++  --color-surface: #FCFAF7;
++  --color-surface2: #EFEAE3;
++  --color-border: #DAD5CD;
++  --color-border-strong: #B9B2A8;
++  --color-text: #1F1B18;
++  --color-muted: #5F564E;
++  --color-accent: #A8441F;
++  --color-on-accent: #F7F4EF;
++  --color-accent-text: #A8441F;
++  --color-accent-hover: #8F3818;
++  --color-nav-bg: #1F1B18;
++  --color-nav-text: #F7F4EF;
++  --color-nav-muted: #B8B0A6;
++  --color-nav-active-bg: #A8441F;
++  --color-nav-active-text: #F7F4EF;
++  --color-brand: #6E2A12;
++  --color-on-brand: #F7F4EF;
++  --color-node: #AE864F;
++  --color-focus: #A8441F;
++  --color-ok: #1B6E3F;
++  --color-warn: #8A5A00;
++  --color-danger: #B3261E;
++  --color-info: #2B5C9E;
++  --mark-stroke: #A8441F;
++  --shadow-sm: 0 1px 2px rgb(31 27 24 / .08);
++  --shadow-md: 0 8px 24px rgb(31 27 24 / .12);
++  --shadow-float: 0 6px 20px rgb(31 27 24 / .10);
++  --scrim: rgb(31 27 24 / .42);
++  // Libredesk's HSL tokens, driven by the Kuraka palette.
++  --kuraka-hsl-background: 37.5 33.3 95.3;
++  --kuraka-hsl-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-foreground-lighter: 28.2 9.8 33.9;
++  --kuraka-hsl-card: 36 45.5 97.8;
++  --kuraka-hsl-card-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-popover: 36 45.5 97.8;
++  --kuraka-hsl-popover-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-primary: 16.2 68.8 39;
++  --kuraka-hsl-primary-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-secondary: 35 27.3 91.4;
++  --kuraka-hsl-secondary-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-muted: 35 27.3 91.4;
++  --kuraka-hsl-muted-foreground: 28.2 9.8 33.9;
++  --kuraka-hsl-accent: 35 27.3 91.4;
++  --kuraka-hsl-accent-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-destructive: 3.2 71.3 41;
++  --kuraka-hsl-destructive-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-success: 146 60.6 26.9;
++  --kuraka-hsl-success-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-warning: 39.1 100 27.1;
++  --kuraka-hsl-warning-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-warning-600: 39.1 100 27.1;
++  --kuraka-hsl-link: 16.2 68.8 39;
++  --kuraka-hsl-border: 36.9 14.9 82.9;
++  --kuraka-hsl-input: 35.3 10.8 69.2;
++  --kuraka-hsl-ring: 16.2 68.8 39;
++  --kuraka-hsl-private: 38.2 35.5 87.8;
++  --kuraka-hsl-canvas: 37.5 33.3 95.3;
++  --kuraka-hsl-sidebar-background: 37.5 33.3 95.3;
++  --kuraka-hsl-sidebar-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-sidebar-primary: 16.2 68.8 39;
++  --kuraka-hsl-sidebar-primary-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-sidebar-accent: 35 27.3 91.4;
++  --kuraka-hsl-sidebar-accent-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-sidebar-border: 36.9 14.9 82.9;
++  --kuraka-hsl-sidebar-ring: 16.2 68.8 39;
++}
++
++// Óxido oscuro
++:root[data-kuraka-style="full"]:not([data-palette="lapis"]).dark {
++  color-scheme: dark;
++  --color-bg: #1F1B18;
++  --color-surface: #2A2521;
++  --color-surface2: #332D28;
++  --color-border: #453E37;
++  --color-border-strong: #6B6258;
++  --color-text: #F7F4EF;
++  --color-muted: #B8B0A6;
++  --color-accent: #A8441F;
++  --color-on-accent: #F7F4EF;
++  --color-accent-text: #E0845A;
++  --color-accent-hover: #B04920;
++  --color-nav-bg: #171412;
++  --color-nav-text: #F7F4EF;
++  --color-nav-muted: #B8B0A6;
++  --color-nav-active-bg: #A8441F;
++  --color-nav-active-text: #F7F4EF;
++  --color-brand: #6E2A12;
++  --color-on-brand: #F7F4EF;
++  --color-node: #AE864F;
++  --color-focus: #E0845A;
++  --color-ok: #5DCF8B;
++  --color-warn: #E3B04B;
++  --color-danger: #F29488;
++  --color-info: #8DB4F0;
++  --mark-stroke: #F7F4EF;
++  --shadow-sm: 0 1px 2px rgb(0 0 0 / .4);
++  --shadow-md: 0 8px 24px rgb(0 0 0 / .45);
++  --shadow-float: 0 6px 20px rgb(0 0 0 / .35);
++  --scrim: rgb(0 0 0 / .55);
++  // Libredesk's HSL tokens, driven by the Kuraka palette.
++  --kuraka-hsl-background: 25.7 12.7 10.8;
++  --kuraka-hsl-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-foreground-lighter: 33.3 11.2 68.6;
++  --kuraka-hsl-card: 26.7 12 14.7;
++  --kuraka-hsl-card-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-popover: 26.7 12 14.7;
++  --kuraka-hsl-popover-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-primary: 16.2 68.8 39;
++  --kuraka-hsl-primary-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-secondary: 27.3 12.1 17.8;
++  --kuraka-hsl-secondary-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-muted: 27.3 12.1 17.8;
++  --kuraka-hsl-muted-foreground: 33.3 11.2 68.6;
++  --kuraka-hsl-accent: 27.3 12.1 17.8;
++  --kuraka-hsl-accent-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-destructive: 6.8 80.3 74.1;
++  --kuraka-hsl-destructive-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-success: 144.2 54.3 58.8;
++  --kuraka-hsl-success-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-warning: 39.9 73.1 59.2;
++  --kuraka-hsl-warning-foreground: 25.7 12.7 10.8;
++  --kuraka-hsl-warning-600: 39.9 73.1 59.2;
++  --kuraka-hsl-link: 18.8 68.4 61.6;
++  --kuraka-hsl-border: 30 11.3 24.3;
++  --kuraka-hsl-input: 31.6 9.7 38.2;
++  --kuraka-hsl-ring: 18.8 68.4 61.6;
++  --kuraka-hsl-private: 33.9 27.7 16.3;
++  --kuraka-hsl-canvas: 25.7 12.7 10.8;
++  --kuraka-hsl-sidebar-background: 25.7 12.7 10.8;
++  --kuraka-hsl-sidebar-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-sidebar-primary: 18.8 68.4 61.6;
++  --kuraka-hsl-sidebar-primary-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-sidebar-accent: 27.3 12.1 17.8;
++  --kuraka-hsl-sidebar-accent-foreground: 37.5 33.3 95.3;
++  --kuraka-hsl-sidebar-border: 30 11.3 24.3;
++  --kuraka-hsl-sidebar-ring: 18.8 68.4 61.6;
++}
++
++// Lapislázuli claro
++:root[data-kuraka-style="full"][data-palette="lapis"]:not(.dark) {
++  color-scheme: light;
++  --color-bg: #F4F7FA;
++  --color-surface: #FAFCFD;
++  --color-surface2: #E6ECF3;
++  --color-border: #D3DCE7;
++  --color-border-strong: #9AA9BB;
++  --color-text: #173C79;
++  --color-muted: #465568;
++  --color-accent: #173C79;
++  --color-on-accent: #F4F7FA;
++  --color-accent-text: #173C79;
++  --color-accent-hover: #102E5E;
++  --color-nav-bg: #173C79;
++  --color-nav-text: #F4F7FA;
++  --color-nav-muted: #B7C4D8;
++  --color-nav-active-bg: #F4F7FA;
++  --color-nav-active-text: #173C79;
++  --color-brand: #173C79;
++  --color-on-brand: #F4F7FA;
++  --color-node: #1E8A4C;
++  --color-focus: #173C79;
++  --color-ok: #1B6E3F;
++  --color-warn: #8A5A00;
++  --color-danger: #B3261E;
++  --color-info: #2B5C9E;
++  --mark-stroke: #173C79;
++  --shadow-sm: 0 1px 2px rgb(23 60 121 / .10);
++  --shadow-md: 0 8px 24px rgb(23 60 121 / .14);
++  --shadow-float: 0 6px 20px rgb(23 60 121 / .10);
++  --scrim: rgb(23 60 121 / .42);
++  // Libredesk's HSL tokens, driven by the Kuraka palette.
++  --kuraka-hsl-background: 210 37.5 96.9;
++  --kuraka-hsl-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-foreground-lighter: 213.5 19.5 34.1;
++  --kuraka-hsl-card: 200 42.9 98.6;
++  --kuraka-hsl-card-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-popover: 200 42.9 98.6;
++  --kuraka-hsl-popover-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-primary: 217.3 68.1 28.2;
++  --kuraka-hsl-primary-foreground: 210 37.5 96.9;
++  --kuraka-hsl-secondary: 212.3 35.1 92.7;
++  --kuraka-hsl-secondary-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-muted: 212.3 35.1 92.7;
++  --kuraka-hsl-muted-foreground: 213.5 19.5 34.1;
++  --kuraka-hsl-accent: 212.3 35.1 92.7;
++  --kuraka-hsl-accent-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-destructive: 3.2 71.3 41;
++  --kuraka-hsl-destructive-foreground: 210 37.5 96.9;
++  --kuraka-hsl-success: 146 60.6 26.9;
++  --kuraka-hsl-success-foreground: 210 37.5 96.9;
++  --kuraka-hsl-warning: 39.1 100 27.1;
++  --kuraka-hsl-warning-foreground: 210 37.5 96.9;
++  --kuraka-hsl-warning-600: 39.1 100 27.1;
++  --kuraka-hsl-link: 217.3 68.1 28.2;
++  --kuraka-hsl-border: 213 29.4 86.7;
++  --kuraka-hsl-input: 212.7 19.5 66.9;
++  --kuraka-hsl-ring: 217.3 68.1 28.2;
++  --kuraka-hsl-private: 46.7 16.4 89.2;
++  --kuraka-hsl-canvas: 210 37.5 96.9;
++  --kuraka-hsl-sidebar-background: 210 37.5 96.9;
++  --kuraka-hsl-sidebar-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-sidebar-primary: 217.3 68.1 28.2;
++  --kuraka-hsl-sidebar-primary-foreground: 210 37.5 96.9;
++  --kuraka-hsl-sidebar-accent: 212.3 35.1 92.7;
++  --kuraka-hsl-sidebar-accent-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-sidebar-border: 213 29.4 86.7;
++  --kuraka-hsl-sidebar-ring: 217.3 68.1 28.2;
++}
++
++// Lapislázuli oscuro
++:root[data-kuraka-style="full"][data-palette="lapis"].dark {
++  color-scheme: dark;
++  --color-bg: #0F2A57;
++  --color-surface: #173C79;
++  --color-surface2: #1D4687;
++  --color-border: #2F5A9C;
++  --color-border-strong: #6F8CBB;
++  --color-text: #F4F7FA;
++  --color-muted: #B7C4D8;
++  --color-accent: #F4F7FA;
++  --color-on-accent: #173C79;
++  --color-accent-text: #F4F7FA;
++  --color-accent-hover: #DCE5F0;
++  --color-nav-bg: #0B2149;
++  --color-nav-text: #F4F7FA;
++  --color-nav-muted: #B7C4D8;
++  --color-nav-active-bg: #173C79;
++  --color-nav-active-text: #F4F7FA;
++  --color-brand: #173C79;
++  --color-on-brand: #F4F7FA;
++  --color-node: #5DCF8B;
++  --color-focus: #F4F7FA;
++  --color-ok: #5DCF8B;
++  --color-warn: #E3B04B;
++  --color-danger: #FF9D90;
++  --color-info: #8DB4F0;
++  --mark-stroke: #F4F7FA;
++  --shadow-sm: 0 1px 2px rgb(0 0 0 / .4);
++  --shadow-md: 0 8px 24px rgb(0 0 0 / .45);
++  --shadow-float: 0 6px 20px rgb(0 0 0 / .35);
++  --scrim: rgb(0 0 0 / .55);
++  // Libredesk's HSL tokens, driven by the Kuraka palette.
++  --kuraka-hsl-background: 217.5 70.6 20;
++  --kuraka-hsl-foreground: 210 37.5 96.9;
++  --kuraka-hsl-foreground-lighter: 216.4 29.7 78.2;
++  --kuraka-hsl-card: 217.3 68.1 28.2;
++  --kuraka-hsl-card-foreground: 210 37.5 96.9;
++  --kuraka-hsl-popover: 217.3 68.1 28.2;
++  --kuraka-hsl-popover-foreground: 210 37.5 96.9;
++  --kuraka-hsl-primary: 210 37.5 96.9;
++  --kuraka-hsl-primary-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-secondary: 216.8 64.6 32.2;
++  --kuraka-hsl-secondary-foreground: 210 37.5 96.9;
++  --kuraka-hsl-muted: 216.8 64.6 32.2;
++  --kuraka-hsl-muted-foreground: 216.4 29.7 78.2;
++  --kuraka-hsl-accent: 216.8 64.6 32.2;
++  --kuraka-hsl-accent-foreground: 210 37.5 96.9;
++  --kuraka-hsl-destructive: 7 100 78.2;
++  --kuraka-hsl-destructive-foreground: 217.5 70.6 20;
++  --kuraka-hsl-success: 144.2 54.3 58.8;
++  --kuraka-hsl-success-foreground: 217.5 70.6 20;
++  --kuraka-hsl-warning: 39.9 73.1 59.2;
++  --kuraka-hsl-warning-foreground: 217.5 70.6 20;
++  --kuraka-hsl-warning-600: 39.9 73.1 59.2;
++  --kuraka-hsl-link: 210 37.5 96.9;
++  --kuraka-hsl-border: 216.3 53.7 39.8;
++  --kuraka-hsl-input: 217.1 35.8 58.4;
++  --kuraka-hsl-ring: 210 37.5 96.9;
++  --kuraka-hsl-private: 216.3 38.7 24.3;
++  --kuraka-hsl-canvas: 217.5 70.6 20;
++  --kuraka-hsl-sidebar-background: 217.5 70.6 20;
++  --kuraka-hsl-sidebar-foreground: 210 37.5 96.9;
++  --kuraka-hsl-sidebar-primary: 210 37.5 96.9;
++  --kuraka-hsl-sidebar-primary-foreground: 217.3 68.1 28.2;
++  --kuraka-hsl-sidebar-accent: 216.8 64.6 32.2;
++  --kuraka-hsl-sidebar-accent-foreground: 210 37.5 96.9;
++  --kuraka-hsl-sidebar-border: 216.3 53.7 39.8;
++  --kuraka-hsl-sidebar-ring: 210 37.5 96.9;
++}
++
++
++// Hover and tint helpers derived from the active palette.
++:root[data-kuraka-style='full'] {
++  --hover-soft: color-mix(in srgb, var(--color-text) 6%, transparent);
++  --accent-soft: color-mix(in srgb, var(--color-accent-text) 13%, transparent);
++  --danger-soft: color-mix(in srgb, var(--color-danger) 12%, transparent);
++}
++
++// Base typography: Outfit for the interface and DM Mono for code.
++:root[data-kuraka-style='full'],
++:root[data-kuraka-style='full'] body,
++:root[data-kuraka-style='full'] .font-sans {
++  font-family: var(--font-sans);
++  --vis-font-family: var(--font-sans);
++}
++
++:root[data-kuraka-style='full'] .font-mono,
++:root[data-kuraka-style='full'] code,
++:root[data-kuraka-style='full'] kbd,
++:root[data-kuraka-style='full'] samp,
++:root[data-kuraka-style='full'] pre {
++  font-family: var(--font-mono);
++}
++
++:root[data-kuraka-style='full'] .ui-display-heading {
++  font-size: 2rem;
++  line-height: 1.1;
++  font-weight: 600;
++  letter-spacing: var(--tracking-display);
++}
++
++:root[data-kuraka-style='full'] .ui-heading {
++  font-size: 1.125rem;
++  line-height: 1.3;
++  font-weight: 600;
++  letter-spacing: -0.01em;
++}
++
++// Text selection and focus ring: the palette's accent.
++:root[data-kuraka-style='full'] ::selection {
++  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
++}
++
++:root[data-kuraka-style='full'] .bg-primary ::selection,
++:root[data-kuraka-style='full'] .bg-primary::selection {
++  background: color-mix(in srgb, var(--color-on-accent) 30%, transparent);
++}
++
++// One focus indicator: the outline replaces the components' own ring.
++:root[data-kuraka-style='full'] :focus-visible:not([contenteditable='true']) {
++  outline: var(--focus-ring);
++  outline-offset: 2px;
++  box-shadow: none;
++}
++
++:root[data-kuraka-style='full'] [aria-invalid='true']:focus-visible {
++  outline-color: var(--color-danger);
++}
++
++// Scrollbars: thin, with the palette's strong border colour.
++:root[data-kuraka-style='full'] * {
++  scrollbar-width: thin;
++  scrollbar-color: var(--color-border-strong) transparent;
++}
++
++:root[data-kuraka-style='full'] *::-webkit-scrollbar {
++  width: 10px;
++  height: 10px;
++}
++
++:root[data-kuraka-style='full'] *::-webkit-scrollbar-track {
++  background: transparent;
++}
++
++:root[data-kuraka-style='full'] *::-webkit-scrollbar-thumb {
++  background: var(--color-border-strong);
++  border: 3px solid var(--color-bg);
++  border-radius: 999px;
++}
++
++:root[data-kuraka-style='full'] *::-webkit-scrollbar-thumb:hover {
++  background: var(--color-muted);
++}
++
++// Tooltips take the theme's surface, border and text, never an inverted fill.
++:root[data-kuraka-style='full'] .kuraka-tooltip {
++  border: 1px solid var(--color-border);
++  background: var(--color-surface);
++  color: var(--color-text);
++  box-shadow: var(--shadow-float);
++}
++
++// Reduced motion: no animations or transitions, and the durations go to zero.
++@media (prefers-reduced-motion: reduce) {
++  :root[data-kuraka-style='full'] {
++    --duration-fast: 0ms;
++    --duration-base: 0ms;
++    --duration-slow: 0ms;
++    --duration-theme: 0ms;
++  }
++
++  :root[data-kuraka-style='full'],
++  :root[data-kuraka-style='full'] *,
++  :root[data-kuraka-style='full'] *::before,
++  :root[data-kuraka-style='full'] *::after,
++  :root[data-kuraka-style='full'] dialog::backdrop {
++    animation: none !important;
++    transition: none !important;
++    scroll-behavior: auto !important;
++  }
++}
+diff --git a/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue b/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue
+index 0484f0ac..81b7149b 100644
+--- a/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue
++++ b/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue
+@@ -40,7 +40,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+       v-bind="{ ...forwarded, ...$attrs }"
+       :class="
+         cn(
+-          'z-50 origin-[--radix-tooltip-content-transform-origin] max-w-[min(20rem,calc(100vw-2rem))] break-words rounded-md bg-foreground px-3 py-1.5 text-xs text-background animate-in fade-in-0 zoom-in-95 duration-150 ease-out data-[state=instant-open]:animate-none data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
++          'kuraka-tooltip z-50 origin-[--radix-tooltip-content-transform-origin] max-w-[min(20rem,calc(100vw-2rem))] break-words rounded-md bg-foreground px-3 py-1.5 text-xs text-background animate-in fade-in-0 zoom-in-95 duration-150 ease-out data-[state=instant-open]:animate-none data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+           props.class
+         )
+       "

@@ -1,0 +1,955 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:25:00 -0500
+Subject: [PATCH] feat(style): Kuraka full design interface primitives
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, buttons, fields, tabs, switches, checkboxes, menus, tooltips, dialogs and toasts keep Libredesk's shadcn look and instant motion.
+Kuraka-Missing-Es: Con el diseño completo activado, los botones, campos, pestañas, interruptores, casillas, menús, tooltips, diálogos y avisos conservan el aspecto shadcn de Libredesk y su movimiento inmediato.
+Kuraka-Adds-En: Buttons, fields with the theme background and border, tabs with a sliding underline, switches, checkboxes, menus and tooltips on the theme surface, dialogs with a fading scrim and toasts in the Kuraka style, with folds and motion on the motion tokens; only when the design is full.
+Kuraka-Adds-Es: Botones, campos con el fondo y el borde del tema, pestañas con subrayado deslizante, interruptores, casillas, menús y tooltips sobre la superficie del tema, diálogos con fondo que se desvanece y avisos con el estilo Kuraka, con pliegues y movimiento sobre los tokens de movimiento; solo con el diseño completo.
+---
+ frontend/apps/main/src/main.js                |   1 +
+ .../assets/styles/kuraka-full-ui.scss         | 464 ++++++++++++++++++
+ .../ui/alert-dialog/AlertDialogContent.vue    |   4 +-
+ .../shared-ui/components/ui/button/index.js   |   2 +-
+ .../ui/collapsible/CollapsibleContent.vue     |  12 +
+ .../ui/context-menu/ContextMenuContent.vue    |   2 +-
+ .../components/ui/dialog/DialogContent.vue    |   4 +-
+ .../ui/dropdown-menu/DropdownMenuContent.vue  |   2 +-
+ .../dropdown-menu/DropdownMenuSubContent.vue  |   2 +-
+ .../shared-ui/components/ui/input/Input.vue   |   2 +-
+ .../components/ui/popover/PopoverContent.vue  |   2 +-
+ .../components/ui/select/SelectContent.vue    |   2 +-
+ .../components/ui/select/SelectTrigger.vue    |   2 +-
+ .../shared-ui/components/ui/tabs/TabsList.vue |  10 +-
+ .../components/ui/tabs/TabsTrigger.vue        |   2 +-
+ .../components/ui/textarea/Textarea.vue       |   2 +-
+ .../components/ui/tooltip/TooltipContent.vue  |   2 +-
+ frontend/shared-ui/utils/kuraka-motion.js     | 176 +++++++
+ 18 files changed, 676 insertions(+), 17 deletions(-)
+ create mode 100644 frontend/shared-ui/assets/styles/kuraka-full-ui.scss
+ create mode 100644 frontend/shared-ui/utils/kuraka-motion.js
+
+diff --git a/frontend/apps/main/src/main.js b/frontend/apps/main/src/main.js
+index 4cc961b8..ab3a65db 100644
+--- a/frontend/apps/main/src/main.js
++++ b/frontend/apps/main/src/main.js
+@@ -10,6 +10,7 @@ import '@shared-ui/assets/styles/main.scss'
+ import '@shared-ui/assets/styles/kuraka-brand.scss'
+ import '@shared-ui/assets/styles/kuraka-full.scss'
+ import '@shared-ui/assets/styles/kuraka-full-auth.scss'
++import '@shared-ui/assets/styles/kuraka-full-ui.scss'
+ import '@shared-ui/utils/string.js'
+ import Root from './Root.vue'
+ 
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-ui.scss b/frontend/shared-ui/assets/styles/kuraka-full-ui.scss
+new file mode 100644
+index 00000000..c2175dd5
+--- /dev/null
++++ b/frontend/shared-ui/assets/styles/kuraka-full-ui.scss
+@@ -0,0 +1,464 @@
++// Libredesk · «Kuraka completo» (design A): the interface primitives of frontend/shared-ui/components/ui.
++// Everything applies only with data-kuraka-style="full" on <html>; «coupled» is untouched. Colours come
++// from the palette tokens, and every duration and easing from the motion tokens (--duration-fast 120 ms,
++// --duration-base 200 ms, --duration-slow 360 ms, --ease-out), never from numbers here.
++// Fields: theme background, var(--color-border) border, AA text, never grey fills.
++
++$f: ':root[data-kuraka-style="full"]';
++
++// ---------- Keyframes (the exit of Radix elements runs as an animation, so Radix waits for it) ----------
++@keyframes kuraka-pop-in {
++  from { opacity: 0; transform: translateY(-4px) scale(.98); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-pop-out {
++  to { opacity: 0; transform: translateY(-4px) scale(.98); }
++}
++@keyframes kuraka-fade-out {
++  to { opacity: 0; }
++}
++@keyframes kuraka-dialog-out {
++  to { opacity: 0; translate: 0 10px; scale: .98; }
++}
++@keyframes kuraka-check-in {
++  from { opacity: 0; transform: scale(.4); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-toast-in {
++  from { opacity: 0; transform: translateY(8px); }
++  to { opacity: 1; transform: none; }
++}
++
++// ---------- Button ----------
++#{$f} .kuraka-btn {
++  border-radius: var(--radius);
++  box-shadow: none;
++  transition:
++    transform var(--duration-fast) var(--ease-out),
++    background-color var(--duration-fast) var(--ease-out),
++    border-color var(--duration-fast) var(--ease-out),
++    color var(--duration-fast) var(--ease-out);
++}
++
++#{$f} .kuraka-btn.border-input {
++  border-color: var(--color-border-strong);
++}
++
++#{$f} .kuraka-btn:active:not(:disabled) {
++  transform: translateY(1px) scale(.99);
++}
++
++// ---------- Input, textarea and select trigger ----------
++#{$f} .kuraka-field {
++  border: 1px solid var(--color-border);
++  border-radius: var(--radius);
++  background: var(--color-bg);
++  color: var(--color-text);
++  box-shadow: none;
++  transition:
++    border-color var(--duration-fast) var(--ease-out),
++    background-color var(--duration-fast) var(--ease-out);
++}
++
++#{$f} .kuraka-field::placeholder,
++#{$f} .kuraka-field[data-placeholder] {
++  color: var(--color-muted);
++}
++
++#{$f} .kuraka-field:hover:not(:disabled) {
++  border-color: var(--color-border-strong);
++}
++
++#{$f} .kuraka-field:focus-visible,
++#{$f} .kuraka-field:focus {
++  border-color: var(--color-focus);
++}
++
++#{$f} .kuraka-field[aria-invalid='true'] {
++  border-color: var(--color-danger);
++}
++
++// ---------- Tabs: an underline that slides to the active tab ----------
++#{$f} .kuraka-tabs {
++  position: relative;
++  height: 2.5rem;
++  gap: 1.25rem;
++  padding: 0;
++  border-bottom: 1px solid var(--color-border);
++  border-radius: 0;
++  background: transparent;
++  color: var(--color-muted);
++  justify-content: flex-start;
++}
++
++#{$f} .kuraka-tabs::after {
++  content: '';
++  position: absolute;
++  left: 0;
++  bottom: -1px;
++  width: 1px;
++  height: 2px;
++  background: var(--color-accent);
++  transform-origin: left;
++  transform: translateX(var(--x, 0px)) scaleX(var(--w, 0));
++  opacity: 0;
++  pointer-events: none;
++}
++
++#{$f} .kuraka-tabs[data-ind-on]::after {
++  opacity: 1;
++}
++
++#{$f} .kuraka-tabs[data-ind-ready]::after {
++  transition:
++    transform var(--duration-base) var(--ease-out),
++    opacity var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-tab {
++  height: 100%;
++  padding: 0;
++  border-radius: 0;
++  background: transparent;
++  color: var(--color-muted);
++  font-weight: 500;
++  box-shadow: none;
++  transition:
++    color var(--duration-fast) var(--ease-out),
++    transform var(--duration-fast) var(--ease-out);
++}
++
++#{$f} .kuraka-tab:hover:not(:disabled) {
++  color: var(--color-text);
++}
++
++#{$f} .kuraka-tab[data-state='active'] {
++  background: transparent;
++  color: var(--color-text);
++  box-shadow: none;
++  border-color: transparent;
++}
++
++#{$f} .kuraka-tab:active {
++  transform: scale(.97);
++}
++
++// A tab list that has its own underline (the contact panel) keeps one: ours.
++#{$f} .kuraka-tab.border-b-2 {
++  border-bottom-width: 0;
++}
++
++// ---------- Switch ----------
++#{$f} [role='switch'] {
++  width: 2.5rem;
++  height: 1.5rem;
++  padding: 3px;
++  border: 1px solid var(--color-border-strong);
++  background: var(--color-surface2);
++  box-shadow: none;
++  transition:
++    background-color var(--duration-base) var(--ease-out),
++    border-color var(--duration-base) var(--ease-out);
++}
++
++#{$f} [role='switch'][data-state='checked'] {
++  background: var(--color-accent);
++  border-color: var(--color-accent);
++}
++
++#{$f} [role='switch'] > span {
++  width: 1rem;
++  height: 1rem;
++  background: var(--color-muted);
++  box-shadow: none;
++  transform: translateX(0);
++  transition:
++    transform var(--duration-base) var(--ease-out),
++    background-color var(--duration-base) var(--ease-out);
++}
++
++#{$f} [role='switch'][data-state='checked'] > span {
++  background: var(--color-on-accent);
++  transform: translateX(1rem);
++}
++
++#{$f} [role='switch']:active:not(:disabled) > span {
++  transform: translateX(0) scale(1.12);
++}
++
++#{$f} [role='switch'][data-state='checked']:active:not(:disabled) > span {
++  transform: translateX(1rem) scale(1.12);
++}
++
++// ---------- Checkbox ----------
++#{$f} [role='checkbox'] {
++  width: 1.125rem;
++  height: 1.125rem;
++  border: 1.5px solid var(--color-border-strong);
++  border-radius: 5px;
++  background: transparent;
++  box-shadow: none;
++  transition:
++    background-color var(--duration-fast) var(--ease-out),
++    border-color var(--duration-fast) var(--ease-out),
++    transform var(--duration-fast) var(--ease-out);
++}
++
++#{$f} [role='checkbox'][data-state='checked'],
++#{$f} [role='checkbox'][data-state='indeterminate'] {
++  background: var(--color-accent);
++  border-color: var(--color-accent);
++  color: var(--color-on-accent);
++}
++
++#{$f} [role='checkbox']:active:not(:disabled) {
++  transform: scale(.92);
++}
++
++#{$f} [role='checkbox'] > span {
++  animation: kuraka-check-in var(--duration-base) var(--ease-out) backwards;
++}
++
++#{$f} [role='checkbox'] svg {
++  width: .75rem;
++  height: .75rem;
++}
++
++// ---------- Popovers, menus, selects and tooltips: the theme surface, entering from the edge in 120 ms ----------
++#{$f} .kuraka-pop {
++  border: 1px solid var(--color-border);
++  border-radius: var(--radius);
++  background: var(--color-surface);
++  color: var(--color-text);
++  box-shadow: var(--shadow-float);
++  animation: none;
++}
++
++#{$f} .kuraka-pop[data-state='open'],
++#{$f} .kuraka-pop[data-state='delayed-open'],
++#{$f} .kuraka-pop[data-state='instant-open'] {
++  animation: kuraka-pop-in var(--duration-fast) var(--ease-out) both;
++}
++
++#{$f} .kuraka-pop[data-state='closed'] {
++  animation: kuraka-pop-out var(--duration-fast) var(--ease-out) both;
++}
++
++#{$f} .kuraka-pop[data-side='top'][data-state='open'] {
++  animation-name: kuraka-pop-in-up;
++}
++
++@keyframes kuraka-pop-in-up {
++  from { opacity: 0; transform: translateY(4px) scale(.98); }
++  to { opacity: 1; transform: none; }
++}
++
++#{$f} .kuraka-tooltip {
++  font-size: .75rem;
++  line-height: 1.4;
++}
++
++// Menu and list items: a soft hover from the text colour, the current one in the accent.
++#{$f} [role='menuitem'],
++#{$f} [role='menuitemcheckbox'],
++#{$f} [role='menuitemradio'],
++#{$f} [role='option'] {
++  border-radius: calc(var(--radius) - 2px);
++  transition: background-color var(--duration-fast) var(--ease-out);
++}
++
++#{$f} [role='menuitem'][data-highlighted],
++#{$f} [role='menuitemcheckbox'][data-highlighted],
++#{$f} [role='menuitemradio'][data-highlighted],
++#{$f} [role='option'][data-highlighted],
++#{$f} [role='menuitem'][data-state='open'] {
++  background: var(--hover-soft);
++  color: var(--color-text);
++}
++
++#{$f} [role='menuitemradio'][data-state='checked'],
++#{$f} [role='menuitemcheckbox'][data-state='checked'],
++#{$f} [role='option'][data-state='checked'] {
++  color: var(--color-accent-text);
++  font-weight: 500;
++}
++
++// ---------- Dialogs: the scrim and the panel fade and rise; the exit keeps the element until it ends ----------
++#{$f} .kuraka-overlay {
++  background: var(--scrim);
++  backdrop-filter: none;
++  animation: none;
++  opacity: 1;
++  transition: opacity var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-overlay[data-state='closed'] {
++  animation: kuraka-fade-out var(--duration-base) var(--ease-out) both;
++}
++
++@starting-style {
++  #{$f} .kuraka-overlay[data-state='open'] {
++    opacity: 0;
++  }
++}
++
++#{$f} .kuraka-dialog {
++  border: 1px solid var(--color-border);
++  border-radius: calc(var(--radius) * 1.5);
++  background: var(--color-surface);
++  color: var(--color-text);
++  box-shadow: var(--shadow-float);
++  animation: none;
++  opacity: 1;
++  translate: 0 0;
++  scale: 1;
++  transition:
++    opacity var(--duration-base) var(--ease-out),
++    translate var(--duration-base) var(--ease-out),
++    scale var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-dialog[data-state='closed'] {
++  animation: kuraka-dialog-out var(--duration-base) var(--ease-out) both;
++}
++
++@starting-style {
++  #{$f} .kuraka-dialog[data-state='open'] {
++    opacity: 0;
++    translate: 0 10px;
++    scale: .98;
++  }
++}
++
++// Any native <dialog> gets the same enter and exit with its ::backdrop.
++#{$f} dialog {
++  border: 1px solid var(--color-border);
++  border-radius: calc(var(--radius) * 1.5);
++  background: var(--color-surface);
++  color: var(--color-text);
++  box-shadow: var(--shadow-float);
++  opacity: 0;
++  translate: 0 10px;
++  scale: .98;
++  transition:
++    opacity var(--duration-base) var(--ease-out),
++    translate var(--duration-base) var(--ease-out),
++    scale var(--duration-base) var(--ease-out),
++    display var(--duration-base) allow-discrete,
++    overlay var(--duration-base) allow-discrete;
++}
++
++#{$f} dialog[open] {
++  opacity: 1;
++  translate: 0 0;
++  scale: 1;
++}
++
++#{$f} dialog::backdrop {
++  background: var(--scrim);
++  opacity: 0;
++  transition:
++    opacity var(--duration-base) var(--ease-out),
++    display var(--duration-base) allow-discrete,
++    overlay var(--duration-base) allow-discrete;
++}
++
++#{$f} dialog[open]::backdrop {
++  opacity: 1;
++}
++
++@starting-style {
++  #{$f} dialog[open] {
++    opacity: 0;
++    translate: 0 10px;
++    scale: .98;
++  }
++
++  #{$f} dialog[open]::backdrop {
++    opacity: 0;
++  }
++}
++
++// Sheets and any other element with the stock enter/exit keep their shape; only the time and easing are ours.
++#{$f} .animate-in,
++#{$f} .animate-out {
++  animation-duration: var(--duration-base);
++  animation-timing-function: var(--ease-out);
++}
++
++// ---------- Folds: grid-template-rows from 1fr to 0fr; the content stays mounted (see CollapsibleContent.vue) ----------
++#{$f} .kuraka-fold,
++#{$f} .kuraka-fold[hidden] {
++  display: grid;
++  grid-template-rows: 1fr;
++  opacity: 1;
++  visibility: visible;
++  animation: none;
++  transition:
++    grid-template-rows var(--duration-base) var(--ease-out),
++    opacity var(--duration-base) var(--ease-out),
++    visibility 0s;
++}
++
++#{$f} .kuraka-fold-in {
++  min-height: 0;
++  overflow: clip;
++  overflow-clip-margin: 4px;
++  display: flow-root;
++}
++
++#{$f} .kuraka-fold[data-state='closed'],
++#{$f} .kuraka-fold[data-state='closed'][hidden] {
++  grid-template-rows: 0fr;
++  opacity: 0;
++  visibility: hidden;
++  transition:
++    grid-template-rows var(--duration-base) var(--ease-out),
++    opacity var(--duration-base) var(--ease-out),
++    visibility 0s linear var(--duration-base);
++}
++
++// The accordion (contact panel sections) uses the same time and easing.
++#{$f} [data-radix-accordion-content],
++#{$f} [data-state][role='region'] {
++  animation-duration: var(--duration-base);
++  animation-timing-function: var(--ease-out);
++}
++
++// Chevrons that turn with their group.
++#{$f} .kuraka-chevron {
++  transition: transform var(--duration-base) var(--ease-out);
++}
++
++// ---------- Toasts ----------
++#{$f} [data-sonner-toast] {
++  border: 1px solid var(--color-border);
++  border-radius: calc(var(--radius) * 1.5);
++  background: var(--color-surface);
++  color: var(--color-text);
++  box-shadow: var(--shadow-float);
++  font-family: var(--font-sans);
++  transition-duration: var(--duration-base);
++  transition-timing-function: var(--ease-out);
++}
++
++#{$f} [data-sonner-toast][data-mounted='true'] {
++  animation: kuraka-toast-in var(--duration-base) var(--ease-out) backwards;
++}
++
++#{$f} [data-sonner-toast][data-removed='true'] {
++  transition-duration: var(--duration-base);
++}
++
++#{$f} [data-sonner-toast] [data-description] {
++  color: var(--color-muted);
++}
++
++// ---------- Hover and press response of icon buttons, rows and switches ----------
++#{$f} [data-sidebar='menu-button'],
++#{$f} [role='tab'] {
++  transition:
++    background-color var(--duration-fast) var(--ease-out),
++    color var(--duration-fast) var(--ease-out),
++    transform var(--duration-fast) var(--ease-out);
++}
+diff --git a/frontend/shared-ui/components/ui/alert-dialog/AlertDialogContent.vue b/frontend/shared-ui/components/ui/alert-dialog/AlertDialogContent.vue
+index bb73581a..7ad196a8 100644
+--- a/frontend/shared-ui/components/ui/alert-dialog/AlertDialogContent.vue
++++ b/frontend/shared-ui/components/ui/alert-dialog/AlertDialogContent.vue
+@@ -37,13 +37,13 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+ <template>
+   <AlertDialogPortal>
+     <AlertDialogOverlay
+-      class="fixed inset-0 z-50 bg-background/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
++      class="kuraka-overlay fixed inset-0 z-50 bg-background/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+     />
+     <AlertDialogContent
+       v-bind="forwarded"
+       :class="
+         cn(
+-          'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 ease-out data-[state=closed]:duration-100 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg',
++          'kuraka-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 ease-out data-[state=closed]:duration-100 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg',
+           props.class
+         )
+       "
+diff --git a/frontend/shared-ui/components/ui/button/index.js b/frontend/shared-ui/components/ui/button/index.js
+index a575febe..8c9917b9 100644
+--- a/frontend/shared-ui/components/ui/button/index.js
++++ b/frontend/shared-ui/components/ui/button/index.js
+@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority'
+ export { default as Button } from './Button.vue'
+ 
+ export const buttonVariants = cva(
+-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out motion-safe:[&:active:not(:focus-visible)]:scale-[0.97] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
++  'kuraka-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out motion-safe:[&:active:not(:focus-visible)]:scale-[0.97] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+   {
+     variants: {
+       variant: {
+diff --git a/frontend/shared-ui/components/ui/collapsible/CollapsibleContent.vue b/frontend/shared-ui/components/ui/collapsible/CollapsibleContent.vue
+index 925be93a..2b475cd6 100644
+--- a/frontend/shared-ui/components/ui/collapsible/CollapsibleContent.vue
++++ b/frontend/shared-ui/components/ui/collapsible/CollapsibleContent.vue
+@@ -1,15 +1,27 @@
+ <script setup>
+ import { CollapsibleContent } from 'radix-vue';
++import { isFullDesign } from '../../../utils/kuraka-motion'
+ 
+ const props = defineProps({
+   forceMount: { type: Boolean, required: false },
+   asChild: { type: Boolean, required: false },
+   as: { type: null, required: false },
+ });
++
++// Kuraka full design: the content stays mounted and folds with grid-template-rows (see kuraka-full-ui.scss).
++const full = isFullDesign()
+ </script>
+ 
+ <template>
+   <CollapsibleContent
++    v-if="full"
++    v-bind="{ ...props, forceMount: true }"
++    class="kuraka-fold"
++  >
++    <div class="kuraka-fold-in"><slot /></div>
++  </CollapsibleContent>
++  <CollapsibleContent
++    v-else
+     v-bind="props"
+     class="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down"
+   >
+diff --git a/frontend/shared-ui/components/ui/context-menu/ContextMenuContent.vue b/frontend/shared-ui/components/ui/context-menu/ContextMenuContent.vue
+index 26f5c7dd..7178c6f3 100644
+--- a/frontend/shared-ui/components/ui/context-menu/ContextMenuContent.vue
++++ b/frontend/shared-ui/components/ui/context-menu/ContextMenuContent.vue
+@@ -43,7 +43,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
+       v-bind="forwarded"
+       :class="
+         cn(
+-          'z-50 origin-[--radix-context-menu-content-transform-origin] min-w-32 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
++          'kuraka-pop z-50 origin-[--radix-context-menu-content-transform-origin] min-w-32 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+           props.class,
+         )
+       "
+diff --git a/frontend/shared-ui/components/ui/dialog/DialogContent.vue b/frontend/shared-ui/components/ui/dialog/DialogContent.vue
+index e99bccdd..ab418665 100644
+--- a/frontend/shared-ui/components/ui/dialog/DialogContent.vue
++++ b/frontend/shared-ui/components/ui/dialog/DialogContent.vue
+@@ -46,7 +46,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+     <DialogOverlay
+       :class="
+         cn(
+-          'fixed inset-0 z-50 bg-background/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
++          'kuraka-overlay fixed inset-0 z-50 bg-background/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+           props.overlayClass
+         )
+       "
+@@ -55,7 +55,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+       v-bind="forwarded"
+       :class="
+         cn(
+-          'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 ease-out data-[state=closed]:duration-100 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg',
++          'kuraka-dialog fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 ease-out data-[state=closed]:duration-100 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg',
+           props.class
+         )
+       "
+diff --git a/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuContent.vue b/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuContent.vue
+index 20427eed..c0525a79 100644
+--- a/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuContent.vue
++++ b/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuContent.vue
+@@ -45,7 +45,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+       v-bind="forwarded"
+       :class="
+         cn(
+-          'z-50 origin-[--radix-dropdown-menu-content-transform-origin] min-w-32 max-w-[calc(100vw-2rem)] max-h-[--radix-dropdown-menu-content-available-height] overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
++          'kuraka-pop z-50 origin-[--radix-dropdown-menu-content-transform-origin] min-w-32 max-w-[calc(100vw-2rem)] max-h-[--radix-dropdown-menu-content-available-height] overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+           props.class
+         )
+       "
+diff --git a/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuSubContent.vue b/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuSubContent.vue
+index 62afdd54..66ee1b29 100644
+--- a/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuSubContent.vue
++++ b/frontend/shared-ui/components/ui/dropdown-menu/DropdownMenuSubContent.vue
+@@ -44,7 +44,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+     v-bind="forwarded"
+     :class="
+       cn(
+-        'z-50 origin-[--radix-dropdown-menu-content-transform-origin] min-w-32 max-w-[calc(100vw-2rem)] max-h-[--radix-dropdown-menu-content-available-height] overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
++        'kuraka-pop z-50 origin-[--radix-dropdown-menu-content-transform-origin] min-w-32 max-w-[calc(100vw-2rem)] max-h-[--radix-dropdown-menu-content-available-height] overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+         props.class
+       )
+     "
+diff --git a/frontend/shared-ui/components/ui/input/Input.vue b/frontend/shared-ui/components/ui/input/Input.vue
+index 9e2a4caf..15126cfd 100644
+--- a/frontend/shared-ui/components/ui/input/Input.vue
++++ b/frontend/shared-ui/components/ui/input/Input.vue
+@@ -21,7 +21,7 @@ const modelValue = useVModel(props, 'modelValue', emits, {
+     v-model="modelValue"
+     :class="
+       cn(
+-        'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base sm:text-sm shadow-sm transition-colors duration-150 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive disabled:cursor-not-allowed disabled:opacity-50',
++        'kuraka-field flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base sm:text-sm shadow-sm transition-colors duration-150 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive disabled:cursor-not-allowed disabled:opacity-50',
+         props.class
+       )
+     "
+diff --git a/frontend/shared-ui/components/ui/popover/PopoverContent.vue b/frontend/shared-ui/components/ui/popover/PopoverContent.vue
+index cef68e7f..d2000272 100644
+--- a/frontend/shared-ui/components/ui/popover/PopoverContent.vue
++++ b/frontend/shared-ui/components/ui/popover/PopoverContent.vue
+@@ -51,7 +51,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+       v-bind="{ ...forwarded, ...$attrs }"
+       :class="
+         cn(
+-          'z-50 origin-[--radix-popover-content-transform-origin] w-72 max-w-[calc(100vw-2rem)] max-h-[--radix-popover-content-available-height] overflow-y-auto overscroll-contain rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
++          'kuraka-pop z-50 origin-[--radix-popover-content-transform-origin] w-72 max-w-[calc(100vw-2rem)] max-h-[--radix-popover-content-available-height] overflow-y-auto overscroll-contain rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+           props.class
+         )
+       "
+diff --git a/frontend/shared-ui/components/ui/select/SelectContent.vue b/frontend/shared-ui/components/ui/select/SelectContent.vue
+index 8fc17087..1b2a39a1 100644
+--- a/frontend/shared-ui/components/ui/select/SelectContent.vue
++++ b/frontend/shared-ui/components/ui/select/SelectContent.vue
+@@ -45,7 +45,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+       v-bind="{ ...forwarded, ...$attrs }"
+       :class="
+         cn(
+-          'relative z-50 origin-[--radix-select-content-transform-origin] max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[calc(100vw-2rem)] min-w-32 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
++          'kuraka-pop relative z-50 origin-[--radix-select-content-transform-origin] max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[calc(100vw-2rem)] min-w-32 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out duration-150 ease-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+           position === 'popper' &&
+             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
+           props.class
+diff --git a/frontend/shared-ui/components/ui/select/SelectTrigger.vue b/frontend/shared-ui/components/ui/select/SelectTrigger.vue
+index 94d0efb3..38daccb3 100644
+--- a/frontend/shared-ui/components/ui/select/SelectTrigger.vue
++++ b/frontend/shared-ui/components/ui/select/SelectTrigger.vue
+@@ -26,7 +26,7 @@ const forwardedProps = useForwardProps(delegatedProps)
+     v-bind="forwardedProps"
+     :class="
+       cn(
+-        'flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-base sm:text-sm shadow-sm ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
++        'kuraka-field flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-base sm:text-sm shadow-sm ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+         props.class
+       )
+     "
+diff --git a/frontend/shared-ui/components/ui/tabs/TabsList.vue b/frontend/shared-ui/components/ui/tabs/TabsList.vue
+index d1f9da3f..5db38059 100644
+--- a/frontend/shared-ui/components/ui/tabs/TabsList.vue
++++ b/frontend/shared-ui/components/ui/tabs/TabsList.vue
+@@ -1,7 +1,8 @@
+ <script setup>
+-import { computed } from 'vue'
++import { computed, ref } from 'vue'
+ import { TabsList } from 'radix-vue'
+ import { cn } from '../../../lib/utils'
++import { useSlideIndicator } from '../../../utils/kuraka-motion'
+ 
+ const props = defineProps({
+   loop: { type: Boolean, required: false },
+@@ -10,6 +11,10 @@ const props = defineProps({
+   class: { type: null, required: false }
+ })
+ 
++// Kuraka full design: the underline slides to the active tab.
++const listRef = ref(null)
++useSlideIndicator(listRef, '[role="tab"][data-state="active"]')
++
+ const delegatedProps = computed(() => {
+   const { class: _, ...delegated } = props
+ 
+@@ -19,10 +24,11 @@ const delegatedProps = computed(() => {
+ 
+ <template>
+   <TabsList
++    ref="listRef"
+     v-bind="delegatedProps"
+     :class="
+       cn(
+-        'inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground',
++        'kuraka-tabs inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground',
+         props.class
+       )
+     "
+diff --git a/frontend/shared-ui/components/ui/tabs/TabsTrigger.vue b/frontend/shared-ui/components/ui/tabs/TabsTrigger.vue
+index 58fe14ff..84bb4be9 100644
+--- a/frontend/shared-ui/components/ui/tabs/TabsTrigger.vue
++++ b/frontend/shared-ui/components/ui/tabs/TabsTrigger.vue
+@@ -25,7 +25,7 @@ const forwardedProps = useForwardProps(delegatedProps)
+     v-bind="forwardedProps"
+     :class="
+       cn(
+-        'inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow',
++        'kuraka-tab inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow',
+         props.class
+       )
+     "
+diff --git a/frontend/shared-ui/components/ui/textarea/Textarea.vue b/frontend/shared-ui/components/ui/textarea/Textarea.vue
+index 8d6f8e55..6d1c205c 100644
+--- a/frontend/shared-ui/components/ui/textarea/Textarea.vue
++++ b/frontend/shared-ui/components/ui/textarea/Textarea.vue
+@@ -21,7 +21,7 @@ const modelValue = useVModel(props, 'modelValue', emits, {
+     v-model="modelValue"
+     :class="
+       cn(
+-        'flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base sm:text-sm shadow-sm transition-colors duration-150 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive disabled:cursor-not-allowed disabled:opacity-50',
++        'kuraka-field flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base sm:text-sm shadow-sm transition-colors duration-150 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive disabled:cursor-not-allowed disabled:opacity-50',
+         props.class
+       )
+     "
+diff --git a/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue b/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue
+index 81b7149b..fa96453e 100644
+--- a/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue
++++ b/frontend/shared-ui/components/ui/tooltip/TooltipContent.vue
+@@ -40,7 +40,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
+       v-bind="{ ...forwarded, ...$attrs }"
+       :class="
+         cn(
+-          'kuraka-tooltip z-50 origin-[--radix-tooltip-content-transform-origin] max-w-[min(20rem,calc(100vw-2rem))] break-words rounded-md bg-foreground px-3 py-1.5 text-xs text-background animate-in fade-in-0 zoom-in-95 duration-150 ease-out data-[state=instant-open]:animate-none data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
++          'kuraka-tooltip kuraka-pop z-50 origin-[--radix-tooltip-content-transform-origin] max-w-[min(20rem,calc(100vw-2rem))] break-words rounded-md bg-foreground px-3 py-1.5 text-xs text-background animate-in fade-in-0 zoom-in-95 duration-150 ease-out data-[state=instant-open]:animate-none data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+           props.class
+         )
+       "
+diff --git a/frontend/shared-ui/utils/kuraka-motion.js b/frontend/shared-ui/utils/kuraka-motion.js
+new file mode 100644
+index 00000000..787f516c
+--- /dev/null
++++ b/frontend/shared-ui/utils/kuraka-motion.js
+@@ -0,0 +1,176 @@
++// Kuraka full design: the motion helpers that CSS cannot do alone. Every helper is a no-op unless the
++// design is "full" (data-kuraka-style on <html>), so «coupled» renders and behaves as before. Durations
++// come from the motion tokens in kuraka-full.scss, never from numbers here. With prefers-reduced-motion
++// the helpers finish at once: pending exits end, counts show their final value, FLIP and fades are skipped.
++import { onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
++
++const reducedQuery =
++  typeof window !== 'undefined' && window.matchMedia
++    ? window.matchMedia('(prefers-reduced-motion: reduce)')
++    : null
++
++export const isFullDesign = () =>
++  typeof document !== 'undefined' && document.documentElement.dataset.kurakaStyle === 'full'
++
++export const prefersReducedMotion = () => !!reducedQuery?.matches
++
++// A motion token in milliseconds ("120ms" or ".12s"). The tokens are 0ms under reduced motion.
++export function tokenMs(name, multiplier = 1) {
++  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
++  const value = parseFloat(raw)
++  if (!Number.isFinite(value)) return 0
++  return (raw.endsWith('ms') ? value : value * 1000) * multiplier
++}
++
++// How long motion lasts right now: 0 when the design is coupled or motion is reduced.
++export function motionMs(name = '--duration-base', multiplier = 1) {
++  if (!isFullDesign() || prefersReducedMotion()) return 0
++  return tokenMs(name, multiplier)
++}
++
++// Run `done` after the exit animation of `el` (or at once when there is none).
++export function afterExit(el, done) {
++  if (!el || !isFullDesign() || prefersReducedMotion()) return done()
++  el.setAttribute('data-leaving', '')
++  const animations = el.getAnimations?.() ?? []
++  if (!animations.length) {
++    el.removeAttribute('data-leaving')
++    return done()
++  }
++  let finished = false
++  const finish = () => {
++    if (finished) return
++    finished = true
++    reducedQuery?.removeEventListener('change', onChange)
++    done()
++  }
++  // Reduced motion switched on during the exit: finish what is pending.
++  const onChange = () => {
++    if (prefersReducedMotion()) {
++      el.getAnimations?.().forEach((animation) => animation.finish())
++      finish()
++    }
++  }
++  reducedQuery?.addEventListener('change', onChange)
++  Promise.allSettled(el.getAnimations().map((animation) => animation.finished)).then(finish)
++}
++
++// The value shown for a number that counts to its new value in 1.5 × --duration-slow (540 ms) with the
++// cubic deceleration 1 − (1 − p)³.
++export function useAnimatedNumber(source) {
++  const read = () => unref(typeof source === 'function' ? source() : source)
++  const shown = ref(read())
++  let frame = 0
++  const stop = () => cancelAnimationFrame(frame)
++  const settle = () => {
++    stop()
++    shown.value = read()
++  }
++  watch(read, (to) => {
++    stop()
++    const from = shown.value
++    const duration = motionMs('--duration-slow', 1.5)
++    if (!duration || typeof to !== 'number' || typeof from !== 'number' || from === to) {
++      shown.value = to
++      return
++    }
++    const start = performance.now()
++    const tick = (now) => {
++      const p = Math.min(1, (now - start) / duration)
++      shown.value = Math.round(from + (to - from) * (1 - (1 - p) ** 3))
++      if (p < 1) frame = requestAnimationFrame(tick)
++    }
++    frame = requestAnimationFrame(tick)
++  })
++  onMounted(() => reducedQuery?.addEventListener('change', settle))
++  onBeforeUnmount(() => {
++    stop()
++    reducedQuery?.removeEventListener('change', settle)
++  })
++  return shown
++}
++
++// Sets --x, --y, --w and --h on `container` from the first descendant matching `selector`, for an
++// indicator drawn with a pseudo-element that slides to the active tab, row or item with transform.
++// `data-ind-ready` is set after the first measure so the first placement does not animate.
++export function useSlideIndicator(container, selector) {
++  let observer = null
++  let resize = null
++  let frame = 0
++  let el = null
++
++  const measure = () => {
++    if (!el) return
++    const active = el.querySelector(selector)
++    if (!active) {
++      el.removeAttribute('data-ind-on')
++      return
++    }
++    const box = el.getBoundingClientRect()
++    const rect = active.getBoundingClientRect()
++    el.style.setProperty('--x', `${rect.left - box.left + el.scrollLeft}px`)
++    el.style.setProperty('--y', `${rect.top - box.top + el.scrollTop}px`)
++    el.style.setProperty('--w', String(rect.width))
++    el.style.setProperty('--h', `${rect.height}px`)
++    el.setAttribute('data-ind-on', '')
++    if (!el.hasAttribute('data-ind-ready')) {
++      requestAnimationFrame(() => requestAnimationFrame(() => el?.setAttribute('data-ind-ready', '')))
++    }
++  }
++  const schedule = () => {
++    cancelAnimationFrame(frame)
++    frame = requestAnimationFrame(measure)
++  }
++
++  onMounted(() => {
++    if (!isFullDesign()) return
++    const target = unref(container)
++    el = target?.$el ?? target
++    if (!el?.querySelector) return
++    observer = new MutationObserver(schedule)
++    observer.observe(el, {
++      subtree: true,
++      childList: true,
++      attributes: true,
++      attributeFilter: ['data-state', 'data-active', 'aria-current', 'aria-selected']
++    })
++    resize = new ResizeObserver(schedule)
++    resize.observe(el)
++    schedule()
++  })
++  onBeforeUnmount(() => {
++    cancelAnimationFrame(frame)
++    observer?.disconnect()
++    resize?.disconnect()
++  })
++  return { measure: schedule }
++}
++
++// FLIP: call `mutate` (it changes the order of the children of `container`), then play each moved
++// child from its old position to the new one with a transform over --duration-base.
++export function flip(container, mutate) {
++  const duration = motionMs('--duration-base')
++  if (!container || !duration) return mutate()
++  const items = [...container.children]
++  const before = new Map(items.map((item) => [item, item.getBoundingClientRect()]))
++  const result = mutate()
++  const play = () => {
++    for (const item of container.children) {
++      const from = before.get(item)
++      if (!from) continue
++      const to = item.getBoundingClientRect()
++      const dx = from.left - to.left
++      const dy = from.top - to.top
++      if (!dx && !dy) continue
++      item.animate(
++        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
++        { duration, easing: getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out' }
++      )
++    }
++  }
++  Promise.resolve(result).then(() => requestAnimationFrame(play))
++  return result
++}
++
++// Row index for staggered entries, only with the full design (undefined renders no style).
++export const staggerIndex = (index, limit = 8) => (isFullDesign() ? { '--i': Math.min(index, limit) } : undefined)

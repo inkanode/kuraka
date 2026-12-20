@@ -1,0 +1,237 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:31:50 -0500
+Subject: [PATCH] feat(style): Kuraka full design automations
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, automation rules keep their framed cards and are removed without any exit.
+Kuraka-Missing-Es: Con el diseño completo activado, las reglas de automatización conservan sus tarjetas enmarcadas y se eliminan sin salida animada.
+Kuraka-Adds-En: Automation rules as lines that enter 40 ms apart, dim when disabled, leave in 200 ms when deleted while the others slide up (FLIP), tab panels that arrive with the view and the drag animation on the motion token; only when the design is full.
+Kuraka-Adds-Es: Reglas de automatización como líneas que entran con 40 ms de diferencia, se atenúan al desactivarse, salen en 200 ms al eliminarse mientras las demás suben (FLIP), paneles de pestaña que llegan con la vista y la animación de arrastre sobre el token de movimiento; solo con el diseño completo.
+---
+ .../features/admin/automation/RuleList.vue    | 12 +++-
+ .../src/features/admin/automation/RuleTab.vue | 33 ++++++++--
+ .../main/src/layouts/admin/AdminLayout.vue    |  2 +-
+ frontend/apps/main/src/main.js                |  1 +
+ .../assets/styles/kuraka-full-automation.scss | 65 +++++++++++++++++++
+ 5 files changed, 104 insertions(+), 9 deletions(-)
+ create mode 100644 frontend/shared-ui/assets/styles/kuraka-full-automation.scss
+
+diff --git a/frontend/apps/main/src/features/admin/automation/RuleList.vue b/frontend/apps/main/src/features/admin/automation/RuleList.vue
+index ce9246a4..a55974b3 100644
+--- a/frontend/apps/main/src/features/admin/automation/RuleList.vue
++++ b/frontend/apps/main/src/features/admin/automation/RuleList.vue
+@@ -1,5 +1,9 @@
+ <template>
+-  <div class="flex items-center gap-3 rounded-lg border px-3 py-2">
++  <div
++    class="kuraka-rule flex items-center gap-3 rounded-lg border px-3 py-2"
++    :data-rule-id="rule.id"
++    :style="staggerIndex(index)"
++  >
+     <StatusIcon v-if="rule.icon" :icon="rule.icon" alone />
+     <div class="min-w-0 flex-1">
+       <router-link
+@@ -72,6 +76,7 @@ import { useRouter } from 'vue-router'
+ import { Button } from '@shared-ui/components/ui/button'
+ import { Switch } from '@shared-ui/components/ui/switch'
+ import StatusIcon from '@shared-ui/components/StatusIcon.vue'
++import { staggerIndex } from '@shared-ui/utils/kuraka-motion'
+ 
+ const router = useRouter()
+ const alertOpen = ref(false)
+@@ -81,6 +86,11 @@ const props = defineProps({
+   rule: {
+     type: Object,
+     required: true
++  },
++  // Position in the list: the rows of the full design enter 40 ms apart.
++  index: {
++    type: Number,
++    default: 0
+   }
+ })
+ 
+diff --git a/frontend/apps/main/src/features/admin/automation/RuleTab.vue b/frontend/apps/main/src/features/admin/automation/RuleTab.vue
+index b88535ab..b8ff1483 100644
+--- a/frontend/apps/main/src/features/admin/automation/RuleTab.vue
++++ b/frontend/apps/main/src/features/admin/automation/RuleTab.vue
+@@ -1,5 +1,5 @@
+ <template>
+-  <LoadingOverlay :loading="isLoading" reserve-height>
++  <LoadingOverlay ref="rootRef" :loading="isLoading" reserve-height>
+     <div class="space-y-6">
+       <div>
+         <p class="text-sm-muted">{{ helptext }}</p>
+@@ -45,26 +45,28 @@
+           <draggable
+             v-model="rules"
+             class="space-y-2"
++            data-rules
+             item-key="id"
+-            :animation="reducedMotion === 'reduce' ? 0 : 200"
++            :animation="reducedMotion === 'reduce' ? 0 : dragAnimation"
+             :force-fallback="true"
+             fallback-on-body
+             :fallback-tolerance="3"
+             ghost-class="drag-ghost"
+             @end="onDragEnd"
+           >
+-            <template #item="{ element }">
++            <template #item="{ element, index }">
+               <div class="draggable-item">
+-                <RuleList :rule="element" @delete-rule="deleteRule" @toggle-rule="toggleRule" />
++                <RuleList :rule="element" :index="index" @delete-rule="deleteRule" @toggle-rule="toggleRule" />
+               </div>
+             </template>
+           </draggable>
+         </div>
+-        <div v-else class="space-y-2">
++        <div v-else class="space-y-2" data-rules>
+           <RuleList
+-            v-for="rule in rules"
++            v-for="(rule, index) in rules"
+             :key="rule.id"
+             :rule="rule"
++            :index="index"
+             @delete-rule="deleteRule"
+             @toggle-rule="toggleRule"
+           />
+@@ -77,6 +79,7 @@
+ <script setup>
+ import { usePreferredReducedMotion } from '@vueuse/core'
+ import { ref, onMounted } from 'vue'
++import { afterExit, flip, isFullDesign, motionMs } from '@shared-ui/utils/kuraka-motion'
+ import { useI18n } from 'vue-i18n'
+ import RuleList from './RuleList.vue'
+ import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'
+@@ -95,6 +98,9 @@ import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
+ import { handleHTTPError } from '@shared-ui/utils/http.js'
+ 
+ const reducedMotion = usePreferredReducedMotion()
++const rootRef = ref(null)
++// The drag animation of the full design takes the base duration token; the coupled one stays 200 ms.
++const dragAnimation = isFullDesign() ? motionMs('--duration-base') : 200
+ 
+ const { t } = useI18n()
+ const emitter = useEmitter()
+@@ -130,7 +136,20 @@ const fetchRules = async () => {
+ 
+ const deleteRule = async (id) => {
+   await api.deleteAutomationRule(id)
+-  fetchRules()
++  // Full design: the rule leaves with its exit animation, then the rest slide up (FLIP).
++  const row = isFullDesign()
++    ? rootRef.value?.$el?.querySelector(`[data-rule-id="${id}"]`)
++    : null
++  if (!row) {
++    fetchRules()
++    return
++  }
++  const list = row.closest('[data-rules]')
++  afterExit(row, () => {
++    flip(list, () => {
++      rules.value = rules.value.filter((rule) => rule.id !== id)
++    })
++  })
+ }
+ 
+ const toggleRule = async (id) => {
+diff --git a/frontend/apps/main/src/layouts/admin/AdminLayout.vue b/frontend/apps/main/src/layouts/admin/AdminLayout.vue
+index 77085cdb..e245cea9 100644
+--- a/frontend/apps/main/src/layouts/admin/AdminLayout.vue
++++ b/frontend/apps/main/src/layouts/admin/AdminLayout.vue
+@@ -1,6 +1,6 @@
+ <template>
+   <div class="overflow-y-auto overscroll-contain min-h-0 flex-1">
+-    <div class="admin-content p-4 sm:p-6 min-h-full flex flex-col">
++    <div class="admin-content kuraka-admin-content p-4 sm:p-6 min-h-full flex flex-col">
+       <div
+         class="flex flex-col items-center justify-center flex-grow"
+         v-if="$route.name === 'admin'"
+diff --git a/frontend/apps/main/src/main.js b/frontend/apps/main/src/main.js
+index ffc23025..384ccc52 100644
+--- a/frontend/apps/main/src/main.js
++++ b/frontend/apps/main/src/main.js
+@@ -13,6 +13,7 @@ import '@shared-ui/assets/styles/kuraka-full-auth.scss'
+ import '@shared-ui/assets/styles/kuraka-full-ui.scss'
+ import '@shared-ui/assets/styles/kuraka-full-nav.scss'
+ import '@shared-ui/assets/styles/kuraka-full-conversation.scss'
++import '@shared-ui/assets/styles/kuraka-full-automation.scss'
+ import '@shared-ui/utils/string.js'
+ import Root from './Root.vue'
+ 
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-automation.scss b/frontend/shared-ui/assets/styles/kuraka-full-automation.scss
+new file mode 100644
+index 00000000..6de5cf01
+--- /dev/null
++++ b/frontend/shared-ui/assets/styles/kuraka-full-automation.scss
+@@ -0,0 +1,65 @@
++// Libredesk · «Kuraka completo» (design A): the administration area and the automations.
++// Applies only with data-kuraka-style="full" on <html>. Rows are lines, not framed cards; they enter 40 ms
++// apart and leave in 200 ms. Durations and easing only from the motion tokens.
++
++$f: ':root[data-kuraka-style="full"]';
++
++@keyframes kuraka-refresh {
++  from { opacity: 0; transform: translateY(4px); }
++  to { opacity: 1; transform: none; }
++}
++
++#{$f} .kuraka-admin-content {
++  padding-inline: 2rem;
++}
++
++// A tab panel arrives with the view's entrance.
++#{$f} [role='tabpanel'][data-state='active'] {
++  animation: kuraka-view-in var(--duration-base) var(--ease-out) backwards;
++}
++
++// ---------- Rules ----------
++#{$f} [data-rules] > :not([hidden]) ~ :not([hidden]) {
++  margin-top: 0;
++}
++
++#{$f} .kuraka-rule {
++  gap: 14px;
++  padding: 12px 0;
++  border-width: 0 0 1px;
++  border-color: var(--color-border);
++  border-radius: 0;
++  animation: kuraka-refresh var(--duration-base) var(--ease-out) backwards;
++  animation-delay: calc(var(--i, 0) * var(--duration-fast) / 3);
++  transition: background-color var(--duration-fast) var(--ease-out);
++}
++
++#{$f} [data-rules] > :first-child .kuraka-rule {
++  border-top-width: 1px;
++}
++
++#{$f} .kuraka-rule:hover {
++  background: var(--hover-soft);
++}
++
++// A disabled rule is dimmed (the switch fades it).
++#{$f} .kuraka-rule > .min-w-0,
++#{$f} .kuraka-rule > .kuraka-status-icon {
++  transition: opacity var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-rule:has([role='switch'][data-state='unchecked']) > .min-w-0,
++#{$f} .kuraka-rule:has([role='switch'][data-state='unchecked']) > .kuraka-status-icon {
++  opacity: .55;
++}
++
++// A rule that is deleted leaves in 200 ms before the list closes the gap.
++#{$f} .kuraka-rule[data-leaving] {
++  pointer-events: none;
++  animation: kuraka-leave-out var(--duration-base) var(--ease-out) both;
++}
++
++#{$f} .drag-ghost {
++  background: var(--color-surface);
++  box-shadow: var(--shadow-float);
++}

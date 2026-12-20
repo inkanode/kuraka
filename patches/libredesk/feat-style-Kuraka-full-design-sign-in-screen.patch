@@ -1,0 +1,295 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 18:49:22 -0500
+Subject: [PATCH] feat(style): Kuraka full design sign-in screen
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, the sign-in page keeps Libredesk's grey page and card.
+Kuraka-Missing-Es: Con el diseño completo activado, el acceso conserva la página gris y la tarjeta de Libredesk.
+Kuraka-Adds-En: The sign-in, reset-password and set-password screens in the Kuraka style, without a card and left aligned, with the tenant logo, thin fields and each block rising in turn; only when the design is full.
+Kuraka-Adds-Es: Las pantallas de acceso, restablecer contraseña y definir contraseña con el estilo Kuraka, sin tarjeta y alineadas a la izquierda, con el logo del inquilino, campos finos y cada bloque entrando en secuencia; solo con el diseño completo.
+---
+ .../apps/main/src/layouts/auth/AuthLayout.vue |   6 +-
+ frontend/apps/main/src/main.js                |   1 +
+ .../main/src/views/auth/UserLoginView.vue     |  22 ++-
+ .../assets/styles/kuraka-full-auth.scss       | 167 ++++++++++++++++++
+ 4 files changed, 184 insertions(+), 12 deletions(-)
+ create mode 100644 frontend/shared-ui/assets/styles/kuraka-full-auth.scss
+
+diff --git a/frontend/apps/main/src/layouts/auth/AuthLayout.vue b/frontend/apps/main/src/layouts/auth/AuthLayout.vue
+index 9527847f..7669cbb8 100644
+--- a/frontend/apps/main/src/layouts/auth/AuthLayout.vue
++++ b/frontend/apps/main/src/layouts/auth/AuthLayout.vue
+@@ -1,8 +1,8 @@
+ <template>
+-  <div class="h-screen overflow-y-auto overscroll-contain bg-secondary">
++  <div class="kuraka-auth h-screen overflow-y-auto overscroll-contain bg-secondary">
+     <div class="flex min-h-full flex-col">
+-      <main class="flex flex-1 items-start justify-center px-4 pb-10 pt-[15vh] sm:px-6">
+-        <div class="auth-content w-full max-w-sm origin-top animate-swing-in">
++      <main class="kuraka-auth-main flex flex-1 items-start justify-center px-4 pb-10 pt-[15vh] sm:px-6">
++        <div class="auth-content kuraka-auth-box w-full max-w-sm origin-top animate-swing-in">
+           <slot />
+         </div>
+       </main>
+diff --git a/frontend/apps/main/src/main.js b/frontend/apps/main/src/main.js
+index 1ce3d725..4cc961b8 100644
+--- a/frontend/apps/main/src/main.js
++++ b/frontend/apps/main/src/main.js
+@@ -9,6 +9,7 @@ import { applyKurakaTheme, kurakaColorModeKey } from './utils/kuraka-theme'
+ import '@shared-ui/assets/styles/main.scss'
+ import '@shared-ui/assets/styles/kuraka-brand.scss'
+ import '@shared-ui/assets/styles/kuraka-full.scss'
++import '@shared-ui/assets/styles/kuraka-full-auth.scss'
+ import '@shared-ui/utils/string.js'
+ import Root from './Root.vue'
+ 
+diff --git a/frontend/apps/main/src/views/auth/UserLoginView.vue b/frontend/apps/main/src/views/auth/UserLoginView.vue
+index 1440389e..1fafae7f 100644
+--- a/frontend/apps/main/src/views/auth/UserLoginView.vue
++++ b/frontend/apps/main/src/views/auth/UserLoginView.vue
+@@ -1,13 +1,13 @@
+ <template>
+   <AuthLayout>
+     <Card
+-      class="bg-card box"
++      class="kuraka-auth-card bg-card box"
+       :class="{ 'animate-shake': shakeCard }"
+       id="login-container"
+       ref="cardRef"
+     >
+-      <CardContent class="p-6 space-y-5">
+-        <div class="space-y-1 text-center">
++      <CardContent class="kuraka-auth-content p-6 space-y-5">
++        <div class="kuraka-auth-head space-y-1 text-center">
+           <img
+             v-if="logoUrl"
+             :src="logoUrl"
+@@ -17,17 +17,17 @@
+           <CardTitle class="ui-display-heading">
+             {{ appSettingsStore.public_config?.['app.site_name'] || 'libredesk' }}
+           </CardTitle>
+-          <p class="text-sm text-muted-foreground">{{ t('auth.signIn') }}</p>
++          <p class="kuraka-auth-sub text-sm text-muted-foreground">{{ t('auth.signIn') }}</p>
+         </div>
+ 
+-        <div v-if="enabledOIDCProviders.length" class="space-y-3">
++        <div v-if="enabledOIDCProviders.length" class="kuraka-auth-oidc space-y-3">
+           <Button
+             v-for="oidcProvider in enabledOIDCProviders"
+             :key="oidcProvider.id"
+             variant="outline"
+             type="button"
+             @click="redirectToOIDC(oidcProvider)"
+-            class="w-full"
++            class="kuraka-auth-btn w-full"
+           >
+             <img
+               :src="oidcProvider.logo_url"
+@@ -38,7 +38,7 @@
+             {{ oidcProvider.name }}
+           </Button>
+ 
+-          <div v-if="localLoginEnabled" class="relative">
++          <div v-if="localLoginEnabled" class="kuraka-auth-or relative">
+             <div class="absolute inset-0 flex items-center">
+               <span class="w-full border-t border-border"></span>
+             </div>
+@@ -48,7 +48,11 @@
+           </div>
+         </div>
+ 
+-        <form v-if="localLoginEnabled" @submit.prevent="loginAction" class="space-y-3">
++        <form
++          v-if="localLoginEnabled"
++          @submit.prevent="loginAction"
++          class="kuraka-auth-form space-y-3"
++        >
+           <div class="space-y-2">
+             <Label for="email" class="text-muted-foreground">{{ t('globals.terms.email') }}</Label>
+             <Input
+@@ -101,7 +105,7 @@
+             </router-link>
+           </div>
+ 
+-          <Button class="w-full" :disabled="isLoading" type="submit">
++          <Button class="kuraka-auth-btn w-full" :disabled="isLoading" type="submit">
+             <span v-if="isLoading" class="flex items-center justify-center">
+               <div
+                 class="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin mr-3"
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-auth.scss b/frontend/shared-ui/assets/styles/kuraka-full-auth.scss
+new file mode 100644
+index 00000000..1517ec97
+--- /dev/null
++++ b/frontend/shared-ui/assets/styles/kuraka-full-auth.scss
+@@ -0,0 +1,167 @@
++// «Kuraka completo»: sign-in screen, as in the approved mockup
++// (stage 4, libredesk/a, #/login): no card, left aligned, thin lines and the Kuraka entrance.
++// Only with data-kuraka-style="full"; «coupled» keeps Libredesk's card.
++
++@keyframes kuraka-rise {
++  from {
++    opacity: 0;
++    transform: translateY(8px);
++  }
++
++  to {
++    opacity: 1;
++    transform: none;
++  }
++}
++
++:root[data-kuraka-style='full'] {
++  .kuraka-auth {
++    background: hsl(var(--background));
++  }
++
++  .kuraka-auth-main {
++    padding-top: 13vh;
++
++    @media (max-width: 767px) {
++      padding-top: 8vh;
++    }
++  }
++
++  // The whole box no longer swings in; its blocks rise one after another.
++  .kuraka-auth-box {
++    max-width: 25rem;
++    animation: none;
++  }
++
++  .kuraka-auth-card {
++    border: 0;
++    border-radius: 0;
++    background: transparent;
++    box-shadow: none;
++  }
++
++  .kuraka-auth-content {
++    display: flex;
++    flex-direction: column;
++    gap: 24px;
++    padding: 0;
++
++    > :not([hidden]) ~ :not([hidden]) {
++      margin-top: 0;
++    }
++
++    > * {
++      animation: kuraka-rise var(--duration-slow) var(--ease-out) backwards;
++      animation-delay: calc(var(--i, 0) * var(--duration-fast) / 2);
++    }
++
++    > :nth-child(1) {
++      --i: 0;
++    }
++
++    > :nth-child(2) {
++      --i: 1;
++    }
++
++    > :nth-child(3) {
++      --i: 2;
++    }
++
++    > :nth-child(4) {
++      --i: 3;
++    }
++  }
++
++  .kuraka-auth-head {
++    display: flex;
++    flex-direction: column;
++    align-items: flex-start;
++    gap: 6px;
++    text-align: left;
++
++    > :not([hidden]) ~ :not([hidden]) {
++      margin-top: 0;
++    }
++  }
++
++  .kuraka-auth-logo {
++    margin: 0 0 12px;
++    width: 44px;
++    height: 44px;
++  }
++
++  .kuraka-auth-sub {
++    font-size: 1rem;
++    line-height: 1.5;
++  }
++
++  .kuraka-auth-oidc {
++    display: flex;
++    flex-direction: column;
++    gap: 16px;
++
++    > :not([hidden]) ~ :not([hidden]) {
++      margin-top: 0;
++    }
++  }
++
++  // The «or continue with» label sits on the page, not on a card.
++  .kuraka-auth-or .uppercase {
++    text-transform: none;
++  }
++
++  .kuraka-auth-or span.bg-card {
++    background: hsl(var(--background));
++    font-size: 0.75rem;
++  }
++
++  .kuraka-auth-form {
++    display: flex;
++    flex-direction: column;
++    gap: 16px;
++
++    > :not([hidden]) ~ :not([hidden]),
++    .space-y-2 > :not([hidden]) ~ :not([hidden]) {
++      margin-top: 0;
++    }
++
++    .space-y-2 {
++      display: flex;
++      flex-direction: column;
++      gap: 8px;
++    }
++
++    label {
++      color: hsl(var(--foreground));
++      font-size: 0.875rem;
++      font-weight: 500;
++    }
++
++    input {
++      height: 40px;
++      border-radius: 8px;
++      background: var(--color-bg);
++      color: var(--color-text);
++      box-shadow: none;
++
++      &:not([aria-invalid='true']) {
++        border-color: var(--color-border);
++      }
++    }
++
++    a {
++      text-decoration: underline;
++      text-underline-offset: 3px;
++    }
++  }
++
++  .kuraka-auth-btn {
++    min-height: 40px;
++    border-radius: 8px;
++    box-shadow: none;
++  }
++
++  .kuraka-auth-btn[type='submit']:not(:disabled):hover {
++    background: var(--color-accent-hover);
++  }
++}

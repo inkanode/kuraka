@@ -1,0 +1,649 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:27:33 -0500
+Subject: [PATCH] feat(style): Kuraka full design navigation and conversation
+ list
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, the rail, sidebar and conversation list keep Libredesk's floating cards, narrow list and instant selection.
+Kuraka-Missing-Es: Con el diseño completo activado, el riel, la barra lateral y la lista de conversaciones conservan las tarjetas flotantes de Libredesk, la lista estrecha y la selección instantánea.
+Kuraka-Adds-En: A shell separated by thin lines, a rail whose selection scales in, a wider sidebar and list, a selection background that slides between conversations, rows that enter 30 ms apart, counts that animate in 540 ms, groups that fold and the list and thread sliding into each other on phones; only when the design is full.
+Kuraka-Adds-Es: Una estructura separada por líneas finas, un riel cuya selección aparece con escala, una barra lateral y una lista más anchas, un fondo de selección que se desliza entre conversaciones, filas que entran con 30 ms de diferencia, recuentos que se animan en 540 ms, grupos que se pliegan y la lista y el hilo que se deslizan uno sobre otro en el móvil; solo con el diseño completo.
+---
+ frontend/apps/main/src/App.vue                |  10 +-
+ .../apps/main/src/components/KurakaCount.vue  |  13 +
+ .../main/src/components/layout/PageHeader.vue |   2 +-
+ .../sidebar/KurakaInboxSwitcher.vue           |   5 +-
+ .../main/src/components/sidebar/Sidebar.vue   |   2 +-
+ .../components/sidebar/SidebarCountBadge.vue  |   8 +-
+ .../conversation/list/ConversationList.vue    |  22 +-
+ .../list/ConversationListItem.vue             |   4 +-
+ .../main/src/layouts/inbox/InboxLayout.vue    |  10 +-
+ frontend/apps/main/src/main.js                |   1 +
+ .../assets/styles/kuraka-full-nav.scss        | 315 ++++++++++++++++++
+ 11 files changed, 367 insertions(+), 25 deletions(-)
+ create mode 100644 frontend/apps/main/src/components/KurakaCount.vue
+ create mode 100644 frontend/shared-ui/assets/styles/kuraka-full-nav.scss
+
+diff --git a/frontend/apps/main/src/App.vue b/frontend/apps/main/src/App.vue
+index 22d4c874..d5091a74 100644
+--- a/frontend/apps/main/src/App.vue
++++ b/frontend/apps/main/src/App.vue
+@@ -1,7 +1,7 @@
+ <template>
+-  <div class="flex h-dvh w-full gap-1 bg-canvas p-1 text-foreground">
+-    <SidebarProvider v-if="!isMobile" style="--sidebar-width: 3rem" class="w-auto z-50">
+-      <ShadcnSidebar collapsible="none" class="overflow-hidden rounded-xl">
++  <div class="kuraka-shell flex h-dvh w-full gap-1 bg-canvas p-1 text-foreground">
++    <SidebarProvider v-if="!isMobile" style="--sidebar-width: 3rem" class="kuraka-rail-provider w-auto z-50">
++      <ShadcnSidebar collapsible="none" class="kuraka-rail overflow-hidden rounded-xl">
+         <KurakaBrandLogo />
+         <SidebarContent>
+           <SidebarGroup>
+@@ -44,7 +44,7 @@
+         @create-conversation="openCreateConversation()"
+       >
+         <div
+-          class="flex h-full min-h-0 flex-col overflow-hidden rounded-xl"
++          class="kuraka-main flex h-full min-h-0 flex-col overflow-hidden rounded-xl"
+           :class="
+             route.path.startsWith('/inboxes') && route.name !== 'search'
+               ? 'bg-canvas'
+@@ -60,7 +60,7 @@
+           <PageHeader />
+ 
+           <!-- Main content -->
+-          <RouterView class="min-h-0 flex-1" />
++          <RouterView class="kuraka-view min-h-0 flex-1" />
+         </div>
+         <ViewForm v-model:openDialog="openCreateViewForm" v-model:view="view" />
+       </Sidebar>
+diff --git a/frontend/apps/main/src/components/KurakaCount.vue b/frontend/apps/main/src/components/KurakaCount.vue
+new file mode 100644
+index 00000000..5d122837
+--- /dev/null
++++ b/frontend/apps/main/src/components/KurakaCount.vue
+@@ -0,0 +1,13 @@
++<script setup>
++import { useAnimatedNumber } from '@shared-ui/utils/kuraka-motion'
++
++// A number that counts to its new value with the full design (540 ms, cubic deceleration); with the
++// coupled design, or reduced motion, it shows the value at once. It renders a text node only.
++const props = defineProps({
++  value: { type: Number, default: 0 }
++})
++
++const shown = useAnimatedNumber(() => props.value)
++</script>
++
++<template>{{ shown }}</template>
+diff --git a/frontend/apps/main/src/components/layout/PageHeader.vue b/frontend/apps/main/src/components/layout/PageHeader.vue
+index 4de2f956..53503e57 100644
+--- a/frontend/apps/main/src/components/layout/PageHeader.vue
++++ b/frontend/apps/main/src/components/layout/PageHeader.vue
+@@ -1,6 +1,6 @@
+ <template>
+   <div v-if="!isHidden" class="shrink-0">
+-    <div class="flex h-14 shrink-0 items-center gap-3 px-3">
++    <div class="kuraka-panel-head flex h-14 shrink-0 items-center gap-3 px-3">
+       <SidebarTrigger class="cursor-pointer" />
+       <h1 class="ui-heading min-w-0 truncate">
+         {{ title }}
+diff --git a/frontend/apps/main/src/components/sidebar/KurakaInboxSwitcher.vue b/frontend/apps/main/src/components/sidebar/KurakaInboxSwitcher.vue
+index 3393d336..2885daff 100644
+--- a/frontend/apps/main/src/components/sidebar/KurakaInboxSwitcher.vue
++++ b/frontend/apps/main/src/components/sidebar/KurakaInboxSwitcher.vue
+@@ -22,12 +22,12 @@
+         <button
+           type="button"
+           :aria-label="t('kuraka.switchInbox')"
+-          class="flex h-10 w-full items-center gap-2 rounded-md border border-border px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
++          class="kuraka-switcher flex h-10 w-full items-center gap-2 rounded-md border border-border px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+         >
+           <InboxIcon v-if="activeInbox" :inbox="activeInbox" class="text-muted-foreground" />
+           <component :is="selected.length ? Inbox : Mail" v-else class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+           <span class="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{{ summary }}</span>
+-          <span v-if="!selected.length" class="text-xs tabular-nums text-muted-foreground group-data-[collapsible=icon]:hidden">{{ inboxes.length }}</span>
++          <span v-if="!selected.length" class="text-xs tabular-nums text-muted-foreground group-data-[collapsible=icon]:hidden"><KurakaCount :value="inboxes.length" /></span>
+           <ChevronsUpDown class="size-3.5 shrink-0 opacity-50 group-data-[collapsible=icon]:hidden" aria-hidden="true" />
+         </button>
+       </PopoverTrigger>
+@@ -146,6 +146,7 @@ import { computed, nextTick, ref, watch } from 'vue'
+ import { RouterLink } from 'vue-router'
+ import { useI18n } from 'vue-i18n'
+ import { Check, ChevronsUpDown, Inbox, Mail, Pencil, Search, Settings } from 'lucide-vue-next'
++import KurakaCount from '@main/components/KurakaCount.vue'
+ import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
+ import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
+ import { Checkbox } from '@shared-ui/components/ui/checkbox'
+diff --git a/frontend/apps/main/src/components/sidebar/Sidebar.vue b/frontend/apps/main/src/components/sidebar/Sidebar.vue
+index c0b31676..73b9a652 100644
+--- a/frontend/apps/main/src/components/sidebar/Sidebar.vue
++++ b/frontend/apps/main/src/components/sidebar/Sidebar.vue
+@@ -179,7 +179,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
+ <template>
+   <SidebarProvider
+     ref="sidebarProviderRef"
+-    class="relative h-full min-h-0 gap-1 overflow-hidden has-[[data-collapsible=offcanvas]]:gap-0"
++    class="kuraka-sidebar-provider relative h-full min-h-0 gap-1 overflow-hidden has-[[data-collapsible=offcanvas]]:gap-0"
+     style="--sidebar-width: 14rem"
+     :default-open="sidebarOpen"
+     v-on:update:open="sidebarOpen = $event"
+diff --git a/frontend/apps/main/src/components/sidebar/SidebarCountBadge.vue b/frontend/apps/main/src/components/sidebar/SidebarCountBadge.vue
+index 4665eef8..9d39e0c0 100644
+--- a/frontend/apps/main/src/components/sidebar/SidebarCountBadge.vue
++++ b/frontend/apps/main/src/components/sidebar/SidebarCountBadge.vue
+@@ -1,10 +1,14 @@
+ <script setup>
+ import { Badge } from '@shared-ui/components/ui/badge'
++import { useAnimatedNumber } from '@shared-ui/utils/kuraka-motion'
+ 
+-defineProps({
++const props = defineProps({
+   count: { type: Number, default: 0 },
+   ariaLabel: { type: String, default: '' }
+ })
++
++// Kuraka full design: the number counts to its new value.
++const shown = useAnimatedNumber(() => props.count)
+ </script>
+ 
+ <template>
+@@ -14,6 +18,6 @@ defineProps({
+     class="ml-auto shrink-0 tabular-nums group-data-[collapsible=icon]:hidden bg-background px-1.5 py-0 font-medium"
+     :aria-label="ariaLabel"
+   >
+-    {{ count > 99 ? '99+' : String(count) }}
++    {{ shown > 99 ? '99+' : String(shown) }}
+   </Badge>
+ </template>
+diff --git a/frontend/apps/main/src/features/conversation/list/ConversationList.vue b/frontend/apps/main/src/features/conversation/list/ConversationList.vue
+index ad172a51..b03678ca 100644
+--- a/frontend/apps/main/src/features/conversation/list/ConversationList.vue
++++ b/frontend/apps/main/src/features/conversation/list/ConversationList.vue
+@@ -1,7 +1,7 @@
+ <template>
+   <div class="flex h-full min-h-0 flex-col">
+     <!-- Header -->
+-    <div class="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3">
++    <div class="kuraka-panel-head flex h-14 shrink-0 items-center gap-3 border-b border-border px-3">
+       <SidebarTrigger class="cursor-pointer lg:hidden" />
+       <h1 class="ui-heading min-w-0 truncate" :title="title">{{ title }}</h1>
+     </div>
+@@ -10,13 +10,13 @@
+     <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct" />
+ 
+     <!-- Filters (hidden when bulk selecting) -->
+-    <div v-else class="flex shrink-0 items-center justify-between gap-2 border-b border-border p-2">
++    <div v-else class="kuraka-list-filters flex shrink-0 items-center justify-between gap-2 border-b border-border p-2">
+       <!-- Status dropdown-menu, hidden when a view is selected as views are pre-filtered -->
+       <DropdownMenu v-if="!route.params.viewID && !conversationStore.isGrouped">
+         <DropdownMenuTrigger asChild>
+           <Button type="button" variant="ghost" size="sm" :class="FILTER_TRIGGER_CLASS">
+             <div class="min-w-0 truncate">
+-              <span class="mr-1 tabular-nums">{{ conversationStore.conversations.total }}</span>
++              <span class="mr-1 tabular-nums"><KurakaCount :value="conversationStore.conversations.total" /></span>
+               <StatusIcon :icon="conversationStore.getStatusIcon(conversationStore.getListStatus)" />
+               <span>{{ conversationStore.getStatusLabel(conversationStore.getListStatus) }}</span>
+             </div>
+@@ -36,7 +36,7 @@
+       </DropdownMenu>
+       <div v-else>
+         <Button type="button" variant="ghost" size="sm" class="text-xs">
+-          <span class="tabular-nums">{{ conversationStore.conversations.total }}</span>
++          <span class="tabular-nums"><KurakaCount :value="conversationStore.conversations.total" /></span>
+         </Button>
+       </div>
+ 
+@@ -107,7 +107,7 @@
+     </div>
+ 
+     <!-- Content -->
+-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
++    <div ref="listScrollRef" class="kuraka-list-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
+       <EmptyList
+         v-if="showEmpty"
+         key="empty"
+@@ -136,11 +136,11 @@
+           @update:open="(open) => toggleGroup(group.name, open)"
+         >
+           <CollapsibleTrigger
+-            class="sticky top-0 z-10 flex h-9 w-full items-center gap-2 bg-muted px-3 text-left text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
++            class="kuraka-group-head sticky top-0 z-10 flex h-9 w-full items-center gap-2 bg-muted px-3 text-left text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+           >
+             <StatusIcon :icon="group.icon" />
+             <span class="truncate">{{ group.label }}</span>
+-            <span class="tabular-nums text-muted-foreground">{{ group.total }}</span>
++            <span class="tabular-nums text-muted-foreground"><KurakaCount :value="group.total" /></span>
+             <ChevronRight
+               class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[state=open]/status:rotate-90 motion-reduce:transition-none"
+               aria-hidden="true"
+@@ -239,7 +239,7 @@
+ import StatusIcon from '@shared-ui/components/StatusIcon.vue'
+ const FILTER_TRIGGER_CLASS = 'min-w-0 justify-start gap-1.5 px-2 text-xs'
+ 
+-import { computed, watch } from 'vue'
++import { computed, ref, watch } from 'vue'
+ import { useRoute } from 'vue-router'
+ import { useI18n } from 'vue-i18n'
+ import {
+@@ -277,6 +277,12 @@ import EmptyList from '@/features/conversation/list/ConversationEmptyList.vue'
+ import ConversationBulkActionToolbar from '@/features/conversation/list/ConversationBulkActionToolbar.vue'
+ import ConversationListItem from '@/features/conversation/list/ConversationListItem.vue'
+ import ConversationListItemSkeleton from '@/features/conversation/list/ConversationListItemSkeleton.vue'
++import KurakaCount from '@main/components/KurakaCount.vue'
++import { useSlideIndicator } from '@shared-ui/utils/kuraka-motion'
++
++// Kuraka full design: the selected row's background slides from one conversation to the next.
++const listScrollRef = ref(null)
++useSlideIndicator(listScrollRef, 'a.kuraka-conv-row[aria-current="page"]')
+ 
+ const SORT_OPTIONS = [
+   { value: 'oldest', label: 'conversation.sort.oldestActivity', icon: ClockArrowUp },
+diff --git a/frontend/apps/main/src/features/conversation/list/ConversationListItem.vue b/frontend/apps/main/src/features/conversation/list/ConversationListItem.vue
+index 0a1141ef..7ad75d4c 100644
+--- a/frontend/apps/main/src/features/conversation/list/ConversationListItem.vue
++++ b/frontend/apps/main/src/features/conversation/list/ConversationListItem.vue
+@@ -4,7 +4,7 @@
+       <router-link
+         :to="conversationRoute"
+         :aria-current="isCurrent ? 'page' : undefined"
+-        class="group relative block cursor-pointer px-3 py-3 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
++        class="kuraka-conv-row group relative block cursor-pointer px-3 py-3 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+         :class="{
+           'bg-accent before:absolute before:inset-y-3 before:left-0 before:w-0.5 before:rounded-r before:bg-primary': isCurrent,
+           'bg-primary/5 can-hover:hover:bg-primary/10': isItemSelected && !isCurrent,
+@@ -168,7 +168,7 @@
+                 </Tooltip>
+                 <div
+                   v-if="isUnread"
+-                  class="flex items-center justify-center w-5 h-5 bg-primary text-primary-foreground text-xs font-medium rounded-full flex-shrink-0"
++                  class="kuraka-ubadge flex items-center justify-center w-5 h-5 bg-primary text-primary-foreground text-xs font-medium rounded-full flex-shrink-0"
+                 >
+                   {{ conversation.unread_message_count > 9 ? '9+' : conversation.unread_message_count }}
+                 </div>
+diff --git a/frontend/apps/main/src/layouts/inbox/InboxLayout.vue b/frontend/apps/main/src/layouts/inbox/InboxLayout.vue
+index fa3f7809..921c38de 100644
+--- a/frontend/apps/main/src/layouts/inbox/InboxLayout.vue
++++ b/frontend/apps/main/src/layouts/inbox/InboxLayout.vue
+@@ -13,7 +13,7 @@
+       :default-size="panelSizes[0]"
+       :min-size="listMinSize"
+       :max-size="45"
+-      class="min-w-0 overflow-hidden rounded-xl border border-border bg-background"
++      class="kuraka-list-panel min-w-0 overflow-hidden rounded-xl border border-border bg-background"
+     >
+       <ConversationList />
+     </ResizablePanel>
+@@ -28,7 +28,7 @@
+     <ConversationList
+       v-if="isMobile"
+       v-show="isListRoute"
+-      class="h-full w-full overflow-hidden rounded-xl border border-border bg-background"
++      class="kuraka-pane kuraka-list-panel h-full w-full overflow-hidden rounded-xl border border-border bg-background"
+     />
+ 
+     <!-- Conversation Detail Panel -->
+@@ -36,7 +36,7 @@
+       v-show="!isMobile || !isListRoute"
+       :order="2"
+       :min-size="isMobile ? 100 : 30"
+-      class="min-w-0"
++      class="kuraka-pane min-w-0"
+     >
+       <router-view v-slot="{ Component }">
+         <keep-alive>
+@@ -53,6 +53,7 @@ import { useRoute } from 'vue-router'
+ import { useElementSize, useStorage } from '@vueuse/core'
+ import ConversationList from '@/features/conversation/list/ConversationList.vue'
+ import { useIsMobile } from '@shared-ui/composables'
++import { isFullDesign } from '@shared-ui/utils/kuraka-motion'
+ import {
+   ResizablePanelGroup,
+   ResizablePanel,
+@@ -74,7 +75,8 @@ const listMinSize = computed(() =>
+ const isListRoute = computed(() => !String(route.name).endsWith('-conversation'))
+ 
+ // [conversationList, conversationDetail]
+-const panelSizes = useStorage('inboxPanelSizes', [25, 75])
++// Kuraka full design opens a wider list; a width the agent already chose is kept.
++const panelSizes = useStorage('inboxPanelSizes', isFullDesign() ? [28, 72] : [25, 75])
+ 
+ const onLayoutChange = (sizes) => {
+   if (sizes.length === 2) panelSizes.value = sizes
+diff --git a/frontend/apps/main/src/main.js b/frontend/apps/main/src/main.js
+index ab3a65db..f102817f 100644
+--- a/frontend/apps/main/src/main.js
++++ b/frontend/apps/main/src/main.js
+@@ -11,6 +11,7 @@ import '@shared-ui/assets/styles/kuraka-brand.scss'
+ import '@shared-ui/assets/styles/kuraka-full.scss'
+ import '@shared-ui/assets/styles/kuraka-full-auth.scss'
+ import '@shared-ui/assets/styles/kuraka-full-ui.scss'
++import '@shared-ui/assets/styles/kuraka-full-nav.scss'
+ import '@shared-ui/utils/string.js'
+ import Root from './Root.vue'
+ 
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-nav.scss b/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
+new file mode 100644
+index 00000000..ab59a0e7
+--- /dev/null
++++ b/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
+@@ -0,0 +1,315 @@
++// Libredesk · «Kuraka completo» (design A): the shell, the navigation and the conversation list.
++// Applies only with data-kuraka-style="full" on <html>. Thin separators instead of floating cards, a wider
++// list and sidebar, DM Mono for references, times and counts. Durations and easing only from the motion
++// tokens (--duration-fast 120 ms, --duration-base 200 ms, --duration-slow 360 ms, --ease-out).
++
++$f: ':root[data-kuraka-style="full"]';
++
++@keyframes kuraka-view-in {
++  from { opacity: 0; transform: translateY(6px); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-row-in {
++  from { opacity: 0; transform: translateX(-8px); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-scale-in {
++  from { opacity: 0; transform: scale(.7); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-leave-out {
++  to { opacity: 0; transform: translateX(8px) scale(.98); }
++}
++
++// ---------- Shell: the rail, the sidebar and the panels are separated by thin lines, not cards ----------
++#{$f} .kuraka-shell {
++  gap: 0;
++  padding: 0;
++  background: var(--color-bg);
++}
++
++#{$f} .kuraka-main {
++  border: 0;
++  border-radius: 0;
++  background: var(--color-bg);
++}
++
++#{$f} .kuraka-view {
++  animation: kuraka-view-in var(--duration-slow) var(--ease-out) backwards;
++}
++
++#{$f} .kuraka-rail-provider {
++  --sidebar-width: 3.75rem !important;
++}
++
++#{$f} .kuraka-rail {
++  border-right: 1px solid var(--color-border);
++  border-radius: 0;
++  background: var(--color-bg);
++}
++
++#{$f} .kuraka-rail [data-sidebar='menu-button'] {
++  position: relative;
++  isolation: isolate;
++  width: 2.5rem;
++  height: 2.5rem;
++  border-radius: var(--radius);
++  background: none;
++  color: var(--color-muted);
++}
++
++#{$f} .kuraka-rail [data-sidebar='menu-button']:hover {
++  background: var(--hover-soft);
++  color: var(--color-text);
++}
++
++#{$f} .kuraka-rail [data-sidebar='menu-button'][data-active='true'] {
++  background: none;
++  color: var(--color-accent-text);
++}
++
++// The selection appears with scale and opacity.
++#{$f} .kuraka-rail [data-sidebar='menu-button']::before {
++  content: '';
++  position: absolute;
++  inset: 0;
++  z-index: -1;
++  border-radius: inherit;
++  background: var(--accent-soft);
++  opacity: 0;
++  transform: scale(.7);
++  transition:
++    opacity var(--duration-base) var(--ease-out),
++    transform var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-rail [data-sidebar='menu-button'][data-active='true']::before {
++  opacity: 1;
++  transform: none;
++}
++
++// ---------- Secondary sidebar: wider, a header of 64 px, selection in the accent ----------
++#{$f} .kuraka-sidebar-provider {
++  gap: 0;
++  --sidebar-width: 16rem !important;
++  --sidebar-width-icon: 3.75rem;
++}
++
++#{$f} [data-sidebar='sidebar'] {
++  background: var(--color-bg);
++}
++
++#{$f} [data-sidebar='header'].h-14,
++#{$f} .kuraka-panel-head {
++  height: 4rem;
++}
++
++#{$f} [data-sidebar='menu-button'] {
++  border-radius: var(--radius);
++  color: var(--color-muted);
++  font-weight: 500;
++}
++
++#{$f} [data-sidebar='menu-button']:hover {
++  background: var(--hover-soft);
++  color: var(--color-text);
++}
++
++#{$f} [data-sidebar='menu-button'][data-active='true'] {
++  background: var(--accent-soft);
++  color: var(--color-accent-text);
++  font-weight: 500;
++}
++
++#{$f} [data-sidebar='menu-button'] .tabular-nums {
++  font-family: var(--font-mono);
++}
++
++#{$f} [data-sidebar='menu-badge'],
++#{$f} [data-sidebar='menu-button'] .tabular-nums.font-medium {
++  border: 0;
++  background: transparent;
++  color: var(--color-muted);
++  font-family: var(--font-mono);
++  font-weight: 400;
++}
++
++#{$f} [data-sidebar='menu-button'][data-active='true'] .tabular-nums {
++  color: var(--color-accent-text);
++}
++
++#{$f} [data-sidebar='group-label'],
++#{$f} .sidebar-section-label {
++  color: var(--color-muted);
++  font-size: .75rem;
++  font-weight: 500;
++}
++
++// The side bar and its panels move with the same easing and time.
++#{$f} .duration-200,
++#{$f} .duration-150 {
++  transition-duration: var(--duration-base);
++}
++
++#{$f} .ease-linear,
++#{$f} .ease-in-out {
++  transition-timing-function: var(--ease-out);
++}
++
++#{$f} .transition-transform {
++  transition-duration: var(--duration-base);
++  transition-timing-function: var(--ease-out);
++}
++
++// Inbox switcher and the rows inside it.
++#{$f} .kuraka-switcher {
++  border-color: var(--color-border);
++  border-radius: var(--radius);
++  background: var(--color-bg);
++  font-weight: 500;
++  transition:
++    background-color var(--duration-fast) var(--ease-out),
++    border-color var(--duration-fast) var(--ease-out),
++    transform var(--duration-fast) var(--ease-out);
++}
++
++#{$f} .kuraka-switcher:hover {
++  background: var(--hover-soft);
++  border-color: var(--color-border-strong);
++}
++
++#{$f} .kuraka-switcher:active {
++  transform: scale(.98);
++}
++
++#{$f} .hover\:bg-accent:hover,
++#{$f} .can-hover\:hover\:bg-accent:hover {
++  background: var(--hover-soft);
++}
++
++// ---------- Panels: the list on the left, one line to the right, nothing floating ----------
++#{$f} .kuraka-list-panel {
++  border-width: 0 1px 0 0;
++  border-radius: 0;
++  background: var(--color-bg);
++}
++
++#{$f} .kuraka-list-filters .tabular-nums,
++#{$f} .kuraka-group-head .tabular-nums {
++  font-family: var(--font-mono);
++}
++
++// ---------- The list: selection that slides, rows that enter in turn, groups that fold ----------
++#{$f} .kuraka-list-scroll {
++  position: relative;
++}
++
++#{$f} .kuraka-list-scroll::before {
++  content: '';
++  position: absolute;
++  top: 0;
++  left: 0;
++  right: 0;
++  height: var(--h, 0px);
++  background: var(--accent-soft);
++  box-shadow: inset 2px 0 0 var(--color-accent);
++  transform: translateY(var(--y, 0px));
++  opacity: 0;
++  pointer-events: none;
++}
++
++#{$f} .kuraka-list-scroll[data-ind-on]::before {
++  opacity: 1;
++}
++
++#{$f} .kuraka-list-scroll[data-ind-ready]::before {
++  transition:
++    transform var(--duration-base) var(--ease-out),
++    opacity var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-conv-row {
++  padding: 14px 16px;
++  animation: kuraka-row-in var(--duration-base) var(--ease-out) backwards;
++  animation-delay: calc(var(--i, 0) * var(--duration-fast) / 4);
++}
++
++// 12 rows enter staggered by 30 ms; the next ones enter together.
++@for $i from 1 through 12 {
++  #{$f} .kuraka-conv-row:nth-child(#{$i}) {
++    --i: #{$i - 1};
++  }
++}
++
++#{$f} .kuraka-conv-row::before {
++  display: none;
++}
++
++#{$f} .kuraka-conv-row[aria-current='page'] {
++  background: transparent;
++}
++
++#{$f} .kuraka-conv-row:not([aria-current='page']):hover {
++  background: var(--hover-soft);
++}
++
++#{$f} .kuraka-conv-row .tabular-nums {
++  font-family: var(--font-mono);
++}
++
++#{$f} .kuraka-ubadge {
++  font-family: var(--font-mono);
++  animation: kuraka-scale-in var(--duration-base) var(--ease-out) backwards;
++}
++
++#{$f} .kuraka-group-head {
++  border-bottom: 1px solid var(--color-border);
++  background: var(--color-surface2);
++  transition: background-color var(--duration-fast) var(--ease-out);
++}
++
++#{$f} .kuraka-group-head:hover {
++  background: color-mix(in srgb, var(--color-text) 8%, var(--color-surface2));
++}
++
++// One separator only: the header's line, not also the first row's.
++#{$f} .kuraka-group-head + .kuraka-fold .divide-y.border-t {
++  border-top-width: 0;
++}
++
++// ---------- Phone: the list and the thread slide into each other in 200 ms ----------
++@media (max-width: 767px) {
++  #{$f} :has(> .kuraka-pane) {
++    position: relative;
++  }
++
++  #{$f} .kuraka-pane {
++    transition:
++      opacity var(--duration-base) var(--ease-out),
++      transform var(--duration-base) var(--ease-out),
++      display var(--duration-base) allow-discrete;
++  }
++
++  #{$f} .kuraka-pane[style*='display: none'] {
++    position: absolute;
++    inset: 0;
++    opacity: 0;
++    transform: translateX(16px);
++    pointer-events: none;
++  }
++
++  #{$f} .kuraka-list-panel.kuraka-pane[style*='display: none'] {
++    transform: translateX(-16px);
++  }
++
++  @starting-style {
++    #{$f} .kuraka-pane {
++      opacity: 0;
++      transform: translateX(16px);
++    }
++
++    #{$f} .kuraka-list-panel.kuraka-pane {
++      transform: translateX(-16px);
++    }
++  }
++}

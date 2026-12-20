@@ -1,0 +1,560 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 19:30:49 -0500
+Subject: [PATCH] feat(style): Kuraka full design thread, reply box and contact
+ panel
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, the conversation keeps Libredesk's cards, instant folds and status button without motion.
+Kuraka-Missing-Es: Con el diseño completo activado, la conversación conserva las tarjetas de Libredesk, los pliegues instantáneos y el botón de estado sin movimiento.
+Kuraka-Adds-En: Messages that enter 40 ms apart and a sent message in 360 ms, activity, CC, BCC, signature and merged-conversation blocks that fold, a flat reply box whose note colour fades in, a status with icon and text that swaps and pulses, tags that scale in and out and a contact panel on the theme tokens; only when the design is full.
+Kuraka-Adds-Es: Mensajes que entran con 40 ms de diferencia y un mensaje enviado en 360 ms, bloques de actividad, CC, CCO, firma y conversación combinada que se pliegan, una caja de respuesta plana cuyo color de nota aparece con fundido, un estado con icono y texto que se intercambia y pulsa, etiquetas que entran y salen con escala y un panel de contacto con los tokens del tema; solo con el diseño completo.
+---
+ .../features/conversation/Conversation.vue    |  22 +-
+ .../src/features/conversation/ReplyBox.vue    |   2 +-
+ .../features/conversation/ReplyBoxContent.vue |  10 +
+ .../merge/MergedConversationsBar.vue          |   6 +
+ .../conversation/message/MessageBubble.vue    |   2 +-
+ .../conversation/message/MessageList.vue      |  11 +-
+ .../sidebar/ConversationSideBar.vue           |   2 +-
+ .../sidebar/ConversationSideBarContact.vue    |   2 +-
+ .../sidebar/PreviousConversations.vue         |   2 +-
+ frontend/apps/main/src/main.js                |   1 +
+ .../conversation/ConversationDetailView.vue   |   4 +-
+ .../styles/kuraka-full-conversation.scss      | 221 ++++++++++++++++++
+ frontend/shared-ui/components/StatusIcon.vue  |   3 +-
+ .../components/ui/select/SelectTag.vue        |   6 +
+ 14 files changed, 277 insertions(+), 17 deletions(-)
+ create mode 100644 frontend/shared-ui/assets/styles/kuraka-full-conversation.scss
+
+diff --git a/frontend/apps/main/src/features/conversation/Conversation.vue b/frontend/apps/main/src/features/conversation/Conversation.vue
+index 259b5e81..67b824e1 100644
+--- a/frontend/apps/main/src/features/conversation/Conversation.vue
++++ b/frontend/apps/main/src/features/conversation/Conversation.vue
+@@ -1,7 +1,7 @@
+ <template>
+   <div class="flex h-full min-h-0 flex-col">
+     <!-- Header -->
+-    <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
++    <div class="kuraka-panel-head flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+       <div class="flex items-center gap-1 min-w-0">
+         <Button
+           v-if="isMobile"
+@@ -45,12 +45,16 @@
+               v-if="conversationStore.current?.status"
+               class="flex h-11 lg:h-8 items-center cursor-pointer"
+             >
+-              <span
+-                class="rounded-md bg-primary px-2.5 py-1 text-xs lg:text-sm font-medium text-primary-foreground"
+-              >
+-                <StatusIcon :icon="conversationStore.getStatusIcon(conversationStore.current?.status)" filled />
+-                {{ conversationStore.getStatusLabel(conversationStore.current?.status) }}
+-              </span>
++              <!-- Kuraka full design: the status swaps with a fade and pulses once. -->
++              <Transition name="kuraka-swap" mode="out-in" :css="kurakaFull">
++                <span
++                  :key="conversationStore.current?.status"
++                  class="kuraka-status-chip rounded-md bg-primary px-2.5 py-1 text-xs lg:text-sm font-medium text-primary-foreground"
++                >
++                  <StatusIcon :icon="conversationStore.getStatusIcon(conversationStore.current?.status)" filled />
++                  {{ conversationStore.getStatusLabel(conversationStore.current?.status) }}
++                </span>
++              </Transition>
+             </div>
+           </DropdownMenuTrigger>
+           <DropdownMenuContent>
+@@ -123,6 +127,10 @@
+ </template>
+ 
+ <script setup>
++import { isFullDesign } from '@shared-ui/utils/kuraka-motion'
++
++const kurakaFull = isFullDesign()
++
+ import StatusIcon from '@shared-ui/components/StatusIcon.vue'
+ const MOBILE_ICON_BUTTON_CLASS = 'w-11 h-11 lg:w-8 lg:h-8 p-0'
+ 
+diff --git a/frontend/apps/main/src/features/conversation/ReplyBox.vue b/frontend/apps/main/src/features/conversation/ReplyBox.vue
+index 55d605d6..75cac6b3 100644
+--- a/frontend/apps/main/src/features/conversation/ReplyBox.vue
++++ b/frontend/apps/main/src/features/conversation/ReplyBox.vue
+@@ -143,7 +143,7 @@
+ 
+     <!-- Main Editor non-fullscreen -->
+     <div
+-      class="bg-card text-card-foreground box m-2 px-2 pt-2 flex flex-col relative"
++      class="kuraka-composer bg-card text-card-foreground box m-2 px-2 pt-2 flex flex-col relative"
+       :class="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
+       v-if="!isCollapsed && !isEditorFullscreen"
+     >
+diff --git a/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue b/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue
+index 0843f306..214ba0a4 100644
+--- a/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue
++++ b/frontend/apps/main/src/features/conversation/ReplyBoxContent.vue
+@@ -97,6 +97,7 @@
+             </Button>
+           </div>
+         </div>
++        <Transition name="kuraka-fold" :css="kurakaFull">
+         <div v-if="showCc" :class="RECIPIENT_ROW_CLASS">
+           <label :for="`${recipientId}-cc`" :class="RECIPIENT_LABEL_CLASS">{{ $t('replyBox.cc') }}</label>
+           <div class="flex min-w-0 items-center gap-2">
+@@ -121,6 +122,8 @@
+             </Button>
+           </div>
+         </div>
++        </Transition>
++        <Transition name="kuraka-fold" :css="kurakaFull">
+         <div v-if="showBcc" :class="RECIPIENT_ROW_CLASS">
+           <label :for="`${recipientId}-bcc`" :class="RECIPIENT_LABEL_CLASS">{{ $t('replyBox.bcc') }}</label>
+           <div class="flex min-w-0 items-center gap-2">
+@@ -145,6 +148,7 @@
+             </Button>
+           </div>
+         </div>
++        </Transition>
+       </div>
+ 
+       <!-- email errors -->
+@@ -182,6 +186,7 @@
+     </div>
+ 
+     <div v-if="messageType === 'reply' && inboxSignature" class="mt-2 space-y-1 text-sm">
++      <Transition name="kuraka-fold" :css="kurakaFull">
+       <div v-if="!noSignature" class="max-h-24 overflow-auto border-t border-border pt-2">
+         <div class="text-muted-foreground">{{ $t('inbox.signature') }}</div>
+         <Letter
+@@ -192,6 +197,7 @@
+         />
+         <div v-else class="whitespace-pre-wrap break-words">{{ inboxSignature }}</div>
+       </div>
++      </Transition>
+       <label class="inline-flex items-center gap-2">
+         <input
+           v-model="noSignature"
+@@ -271,6 +277,10 @@ import { validateEmail } from '@shared-ui/utils/string'
+ import { useMacroStore } from '@main/stores/macro'
+ import api from '@main/api'
+ import { useReplySignature } from './useReplySignature'
++import { isFullDesign } from '@shared-ui/utils/kuraka-motion'
++
++// Kuraka full design: CC, BCC and the signature fold open and shut.
++const kurakaFull = isFullDesign()
+ import {
+   createLatestConversationSuggestionFetcher,
+   getConversationSuggestions as fetchConversationSuggestions
+diff --git a/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue b/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue
+index 4c15a805..9e4c5a8e 100644
+--- a/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue
++++ b/frontend/apps/main/src/features/conversation/merge/MergedConversationsBar.vue
+@@ -1,4 +1,5 @@
+ <template>
++  <Transition name="kuraka-fold" :css="kurakaFull">
+   <div
+     v-if="merged.length"
+     class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-1.5 text-xs text-muted-foreground"
+@@ -22,6 +23,7 @@
+       </Button>
+     </span>
+   </div>
++  </Transition>
+ 
+   <AlertDialog :open="!!pending" @update:open="(v) => { if (!v) pending = null }">
+     <AlertDialogContent>
+@@ -40,6 +42,10 @@
+ </template>
+ 
+ <script setup>
++import { isFullDesign } from '@shared-ui/utils/kuraka-motion'
++
++const kurakaFull = isFullDesign()
++
+ import { computed, ref } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import { Merge } from 'lucide-vue-next'
+diff --git a/frontend/apps/main/src/features/conversation/message/MessageBubble.vue b/frontend/apps/main/src/features/conversation/message/MessageBubble.vue
+index a0c8853c..0e76a7e7 100644
+--- a/frontend/apps/main/src/features/conversation/message/MessageBubble.vue
++++ b/frontend/apps/main/src/features/conversation/message/MessageBubble.vue
+@@ -1,6 +1,6 @@
+ <template>
+   <!-- Kuraka: flat email-style thread (no chat bubbles). -->
+-  <div class="flex gap-3 text-left">
++  <div class="kuraka-bubble flex gap-3 text-left">
+     <div class="w-8 shrink-0" aria-hidden="true">
+       <Avatar v-if="!groupWithPrev" class="size-8">
+         <AvatarImage :src="getAvatar" />
+diff --git a/frontend/apps/main/src/features/conversation/message/MessageList.vue b/frontend/apps/main/src/features/conversation/message/MessageList.vue
+index 685d12eb..8eca4aa3 100644
+--- a/frontend/apps/main/src/features/conversation/message/MessageList.vue
++++ b/frontend/apps/main/src/features/conversation/message/MessageList.vue
+@@ -16,7 +16,14 @@
+             :key="row.message.render_key || row.message.uuid"
+             v-show="row.firstInGroup || !isCollapsed(row.activityGroup)"
+             :data-message-uuid="row.message.uuid"
+-            :class="[row.spacingClass, { 'my-2': row.message.type === 'activity' && !row.activityGroup }]"
++            :class="[
++              'kuraka-msg',
++              row.spacingClass,
++              {
++                'my-2': row.message.type === 'activity' && !row.activityGroup,
++                'kuraka-act': row.message.type === 'activity' && !row.firstInGroup
++              }
++            ]"
+           >
+             <DaySeparator
+               v-if="row.showDaySeparator"
+@@ -43,7 +50,7 @@
+               <button
+                 v-if="row.firstInGroup && row.activityGroup.size > activityCollapseAfter"
+                 type="button"
+-                class="mx-auto flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
++                class="kuraka-act-toggle mx-auto flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                 :aria-expanded="!isCollapsed(row.activityGroup)"
+                 @click="toggleGroup(row.activityGroup)"
+               >
+diff --git a/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBar.vue b/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBar.vue
+index 34eb707f..6c018b81 100644
+--- a/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBar.vue
++++ b/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBar.vue
+@@ -1,6 +1,6 @@
+ <template>
+   <Tabs v-model="activeTab" class="flex h-full min-h-0 flex-col" @keydown.capture="copilotPointerOpened = false">
+-    <div class="flex h-14 shrink-0 items-center border-b border-border px-3">
++    <div class="kuraka-panel-head flex h-14 shrink-0 items-center border-b border-border px-3">
+       <TabsList class="h-full w-full justify-start gap-6 rounded-none bg-transparent p-0">
+         <TabsTrigger value="details" :class="SIDEBAR_TAB_CLASS">{{ $t('copilot.details') }}</TabsTrigger>
+         <TabsTrigger value="copilot" :class="SIDEBAR_TAB_CLASS" @pointerdown="copilotPointerOpened = activeTab !== 'copilot'">{{ COPILOT_NAME }}</TabsTrigger>
+diff --git a/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBarContact.vue b/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBarContact.vue
+index 05c64895..b9e9d167 100644
+--- a/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBarContact.vue
++++ b/frontend/apps/main/src/features/conversation/sidebar/ConversationSideBarContact.vue
+@@ -1,5 +1,5 @@
+ <template>
+-  <div class="min-w-0 space-y-2 text-sm">
++  <div class="kuraka-contact min-w-0 space-y-2 text-sm">
+     <div class="flex justify-between items-start">
+       <div class="relative shrink-0">
+         <Avatar class="size-14">
+diff --git a/frontend/apps/main/src/features/conversation/sidebar/PreviousConversations.vue b/frontend/apps/main/src/features/conversation/sidebar/PreviousConversations.vue
+index 43b3dcbc..01028a60 100644
+--- a/frontend/apps/main/src/features/conversation/sidebar/PreviousConversations.vue
++++ b/frontend/apps/main/src/features/conversation/sidebar/PreviousConversations.vue
+@@ -19,7 +19,7 @@
+           ticket: conversation.reference_number
+         }
+       }"
+-      class="block p-2 rounded-md"
++      class="kuraka-prev block p-2 rounded-md"
+       :class="
+         conversation.uuid === conversationStore.current?.uuid
+           ? 'bg-accent'
+diff --git a/frontend/apps/main/src/main.js b/frontend/apps/main/src/main.js
+index f102817f..ffc23025 100644
+--- a/frontend/apps/main/src/main.js
++++ b/frontend/apps/main/src/main.js
+@@ -12,6 +12,7 @@ import '@shared-ui/assets/styles/kuraka-full.scss'
+ import '@shared-ui/assets/styles/kuraka-full-auth.scss'
+ import '@shared-ui/assets/styles/kuraka-full-ui.scss'
+ import '@shared-ui/assets/styles/kuraka-full-nav.scss'
++import '@shared-ui/assets/styles/kuraka-full-conversation.scss'
+ import '@shared-ui/utils/string.js'
+ import Root from './Root.vue'
+ 
+diff --git a/frontend/apps/main/src/views/conversation/ConversationDetailView.vue b/frontend/apps/main/src/views/conversation/ConversationDetailView.vue
+index 8cd7cc63..a478edd9 100644
+--- a/frontend/apps/main/src/views/conversation/ConversationDetailView.vue
++++ b/frontend/apps/main/src/views/conversation/ConversationDetailView.vue
+@@ -16,7 +16,7 @@
+       <ResizablePanel
+         :order="1"
+         :min-size="55"
+-        class="min-w-0 overflow-hidden rounded-xl border border-border bg-card"
++        class="kuraka-conv-panel min-w-0 overflow-hidden rounded-xl border border-border bg-card"
+       >
+         <Conversation :details-open="useDetailsDrawer ? sheetSidebarOpen : sidebarOpen" />
+       </ResizablePanel>
+@@ -43,7 +43,7 @@
+         :min-size="240"
+         :collapsible="true"
+         :collapsed-size="0"
+-        class="min-w-0 overflow-hidden rounded-xl border border-border bg-background data-[state=collapsed]:border-0"
++        class="kuraka-details-panel min-w-0 overflow-hidden rounded-xl border border-border bg-background data-[state=collapsed]:border-0"
+         @collapse="onSidebarCollapse"
+         @expand="onSidebarExpand"
+       >
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-conversation.scss b/frontend/shared-ui/assets/styles/kuraka-full-conversation.scss
+new file mode 100644
+index 00000000..68cdaff6
+--- /dev/null
++++ b/frontend/shared-ui/assets/styles/kuraka-full-conversation.scss
+@@ -0,0 +1,221 @@
++// Libredesk · «Kuraka completo» (design A): the conversation thread, the reply box, merged conversations
++// and the contact panel. Applies only with data-kuraka-style="full" on <html>. Durations and easing only
++// from the motion tokens (--duration-fast 120 ms, --duration-base 200 ms, --duration-slow 360 ms, --ease-out).
++
++$f: ':root[data-kuraka-style="full"]';
++
++@keyframes kuraka-msg-in {
++  from { opacity: 0; transform: translateY(8px); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-msg-sent {
++  from { opacity: 0; transform: translateY(16px) scale(.98); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-scale-out {
++  to { opacity: 0; transform: scale(.7); }
++}
++@keyframes kuraka-swap-in {
++  from { opacity: 0; transform: translateY(6px) scale(.9); }
++  to { opacity: 1; transform: none; }
++}
++@keyframes kuraka-swap-out {
++  to { opacity: 0; transform: translateY(-6px) scale(.9); }
++}
++@keyframes kuraka-chip-pulse {
++  40% { scale: 1.06; }
++}
++
++// Folds animate the height of an element that is added or removed (Chromium interpolates auto heights).
++#{$f} {
++  interpolate-size: allow-keywords;
++}
++
++// ---------- Panels: one line between the list, the thread and the details, no cards ----------
++#{$f} .kuraka-conv-panel {
++  border: 0;
++  border-radius: 0;
++  background: var(--color-bg);
++}
++
++#{$f} .kuraka-details-panel {
++  border-width: 0 0 0 1px;
++  border-radius: 0;
++  background: var(--color-bg);
++}
++
++#{$f} .kuraka-details-panel[data-state='collapsed'] {
++  border-width: 0;
++}
++
++// ---------- Thread: messages enter 40 ms apart (up to 8), a sent message in 360 ms ----------
++#{$f} .kuraka-msg {
++  animation: kuraka-msg-in var(--duration-base) var(--ease-out) backwards;
++  animation-delay: calc(var(--i, 0) * var(--duration-fast) / 3);
++}
++
++@for $i from 1 through 8 {
++  #{$f} .kuraka-msg:nth-child(#{$i}) {
++    --i: #{$i - 1};
++  }
++}
++
++#{$f} .kuraka-msg.animate-slide-in {
++  animation: kuraka-msg-sent var(--duration-slow) var(--ease-out) backwards;
++  animation-delay: 0s;
++}
++
++#{$f} .kuraka-bubble time,
++#{$f} .kuraka-bubble .tabular-nums {
++  font-family: var(--font-mono);
++}
++
++// Grouped activity folds in height and opacity.
++#{$f} .kuraka-act {
++  transition:
++    height var(--duration-base) var(--ease-out),
++    opacity var(--duration-base) var(--ease-out),
++    margin var(--duration-base) var(--ease-out),
++    padding var(--duration-base) var(--ease-out),
++    display var(--duration-base) allow-discrete;
++}
++
++#{$f} .kuraka-act[style*='display: none'] {
++  height: 0;
++  margin-block: 0;
++  padding-block: 0;
++  opacity: 0;
++  overflow: hidden;
++}
++
++#{$f} .kuraka-act-toggle {
++  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
++}
++
++// Added and removed blocks (merged bar, CC and BCC, the signature) fold open and shut.
++#{$f} .kuraka-fold-enter-active,
++#{$f} .kuraka-fold-leave-active {
++  overflow: hidden;
++  transition:
++    height var(--duration-base) var(--ease-out),
++    opacity var(--duration-base) var(--ease-out),
++    margin var(--duration-base) var(--ease-out),
++    padding var(--duration-base) var(--ease-out);
++}
++
++#{$f} .kuraka-fold-enter-from,
++#{$f} .kuraka-fold-leave-to {
++  height: 0;
++  margin-block: 0;
++  padding-block: 0;
++  opacity: 0;
++}
++
++// ---------- Reply box: a flat strip under the thread; the note colour fades in ----------
++#{$f} .kuraka-composer {
++  margin: 0;
++  padding: 12px 24px 16px;
++  border: 0;
++  border-top: 1px solid var(--color-border);
++  border-radius: 0;
++  box-shadow: none;
++  background: var(--color-bg);
++  transition: background-color var(--duration-base) var(--ease-out);
++}
++
++// ---------- Status in the header: icon and text, swapping with a fade and one pulse ----------
++#{$f} .kuraka-status-chip {
++  display: inline-flex;
++  align-items: center;
++  gap: 8px;
++  padding: 0 12px;
++  min-height: 2rem;
++  border: 1px solid var(--color-border-strong);
++  border-radius: var(--radius);
++  background: transparent;
++  color: var(--color-text);
++  font-weight: 500;
++}
++
++#{$f} .kuraka-swap-enter-active {
++  animation:
++    kuraka-swap-in var(--duration-base) var(--ease-out) backwards,
++    kuraka-chip-pulse var(--duration-slow) var(--ease-out);
++}
++
++#{$f} .kuraka-swap-leave-active {
++  animation: kuraka-swap-out var(--duration-base) var(--ease-out) both;
++}
++
++// State icons take the palette's tokens (AA on the theme surfaces), never a colour dot.
++#{$f} .kuraka-status-icon.text-sky-500,
++#{$f} .kuraka-status-icon[data-icon='kuraka:open'] {
++  color: var(--color-info);
++}
++
++#{$f} .kuraka-status-icon.text-emerald-500,
++#{$f} .kuraka-status-icon[data-icon='kuraka:resolved'] {
++  color: var(--color-ok);
++}
++
++#{$f} .kuraka-status-icon.text-amber-500,
++#{$f} .kuraka-status-icon.text-orange-500,
++#{$f} .kuraka-status-icon.text-yellow-500,
++#{$f} .kuraka-status-icon[data-icon='kuraka:waiting'] {
++  color: var(--color-warn);
++}
++
++#{$f} .kuraka-status-icon.text-rose-500,
++#{$f} .kuraka-status-icon[data-icon='kuraka:spam'] {
++  color: var(--color-danger);
++}
++
++#{$f} .kuraka-status-icon.text-violet-500,
++#{$f} .kuraka-status-icon[data-icon='kuraka:snoozed'],
++#{$f} .kuraka-status-icon[data-icon='kuraka:closed'] {
++  color: var(--color-muted);
++}
++
++// ---------- Tags scale and fade in 200 ms and out in 120 ms ----------
++#{$f} .kuraka-tag-enter-active {
++  animation: kuraka-scale-in var(--duration-base) var(--ease-out) backwards;
++}
++
++#{$f} .kuraka-tag-leave-active {
++  animation: kuraka-scale-out var(--duration-fast) var(--ease-out) both;
++}
++
++#{$f} .kuraka-tag-move {
++  transition: transform var(--duration-fast) var(--ease-out);
++}
++
++// ---------- Contact panel ----------
++#{$f} .kuraka-contact .sidebar-value[title*='@'],
++#{$f} .kuraka-contact a[href^='tel:'] {
++  font-family: var(--font-mono);
++}
++
++#{$f} .sidebar-label {
++  color: var(--color-muted);
++  font-size: .75rem;
++  font-weight: 500;
++}
++
++#{$f} .accordion-item {
++  border-bottom: 1px solid var(--color-border);
++}
++
++#{$f} .kuraka-prev {
++  transition:
++    transform var(--duration-fast) var(--ease-out),
++    background-color var(--duration-fast) var(--ease-out);
++}
++
++#{$f} .kuraka-prev:hover {
++  transform: translateX(2px);
++  background: var(--hover-soft);
++}
++
++#{$f} .kuraka-prev[aria-current='page'] {
++  background: var(--accent-soft);
++}
+diff --git a/frontend/shared-ui/components/StatusIcon.vue b/frontend/shared-ui/components/StatusIcon.vue
+index 4813d102..370b7da5 100644
+--- a/frontend/shared-ui/components/StatusIcon.vue
++++ b/frontend/shared-ui/components/StatusIcon.vue
+@@ -9,7 +9,8 @@
+   <component
+     :is="builtin.component"
+     v-else-if="builtin"
+-    class="inline-block !h-[1.1em] !w-[1.1em] shrink-0 align-[-0.15em]"
++    class="kuraka-status-icon inline-block !h-[1.1em] !w-[1.1em] shrink-0 align-[-0.15em]"
++    :data-icon="icon"
+     :class="[filled ? '' : builtin.color, gap]"
+     :stroke-width="2.25"
+     aria-hidden="true"
+diff --git a/frontend/shared-ui/components/ui/select/SelectTag.vue b/frontend/shared-ui/components/ui/select/SelectTag.vue
+index 38488adc..729127dd 100644
+--- a/frontend/shared-ui/components/ui/select/SelectTag.vue
++++ b/frontend/shared-ui/components/ui/select/SelectTag.vue
+@@ -6,6 +6,7 @@
+     class="min-h-9 gap-1 px-2 py-0.5"
+     :displayValue="getLabel"
+   >
++    <TransitionGroup name="kuraka-tag" :css="kurakaFull">
+     <TagsInputItem
+       v-for="tagValue in tags"
+       :key="tagValue"
+@@ -28,6 +29,7 @@
+         @click="focusAfterRemove"
+       />
+     </TagsInputItem>
++    </TransitionGroup>
+ 
+     <Popover v-if="compact && tags.length" v-model:open="open">
+       <PopoverTrigger as-child>
+@@ -167,6 +169,10 @@ import {
+ import { computed, nextTick, ref, watch, onUnmounted } from 'vue'
+ import { useField } from 'vee-validate'
+ import { Plus } from 'lucide-vue-next'
++import { isFullDesign } from '../../../utils/kuraka-motion'
++
++// Kuraka full design: tags scale in and out.
++const kurakaFull = isFullDesign()
+ import { Button } from '@shared-ui/components/ui/button'
+ import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
+ import Spinner from '@shared-ui/components/ui/spinner/Spinner.vue'

@@ -1,0 +1,483 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kuraka <kuraka@localhost>
+Date: Sat, 19 Dec 2026 18:46:10 -0500
+Subject: [PATCH] feat(branding): Kuraka design, palette and mode settings
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: required
+Kuraka-Missing-En: Kuraka cannot choose the helpdesk design, palette or default colour mode, so Libredesk keeps its own colours.
+Kuraka-Missing-Es: Kuraka no puede elegir el diseño, la paleta ni el modo de color por defecto de la mesa de ayuda, así que Libredesk conserva sus colores.
+Kuraka-Adds-En: Three general settings, app.kuraka_style (full or coupled), app.kuraka_palette (oxido or lapis) and app.kuraka_mode (light, dark or system), checked when saved, sent in the public config and applied to the page before it is drawn; an agent's own light or dark choice wins over the default mode.
+Kuraka-Adds-Es: Tres ajustes generales, app.kuraka_style (full o coupled), app.kuraka_palette (oxido o lapis) y app.kuraka_mode (light, dark o system), validados al guardar, enviados en la configuración pública y aplicados a la página antes de dibujarla; la elección clara u oscura de cada agente prevalece sobre el modo por defecto.
+---
+ cmd/config.go                                 |  5 ++
+ cmd/kuraka_theme.go                           | 55 ++++++++++++++++
+ cmd/kuraka_theme_test.go                      | 64 +++++++++++++++++++
+ cmd/settings.go                               |  4 ++
+ frontend/apps/main/src/Root.vue               |  4 +-
+ .../main/src/components/editor/CodeEditor.vue |  4 +-
+ .../src/components/sidebar/SidebarNavUser.vue |  4 +-
+ .../command/providers/useAccountCommands.js   |  4 +-
+ frontend/apps/main/src/main.js                |  5 ++
+ frontend/apps/main/src/utils/kuraka-theme.js  | 27 ++++++++
+ .../apps/main/src/utils/kuraka-theme.test.js  | 57 +++++++++++++++++
+ i18n/en-US.json                               |  1 +
+ i18n/es-ES.json                               |  1 +
+ internal/kuraka/migrate.go                    |  5 ++
+ internal/setting/models/models.go             |  6 ++
+ schema.sql                                    |  3 +
+ 16 files changed, 241 insertions(+), 8 deletions(-)
+ create mode 100644 cmd/kuraka_theme.go
+ create mode 100644 cmd/kuraka_theme_test.go
+ create mode 100644 frontend/apps/main/src/utils/kuraka-theme.js
+ create mode 100644 frontend/apps/main/src/utils/kuraka-theme.test.js
+
+diff --git a/cmd/config.go b/cmd/config.go
+index 788bd6ba..723a2818 100644
+--- a/cmd/config.go
++++ b/cmd/config.go
+@@ -35,6 +35,11 @@ func handleGetConfig(r *fastglue.Request) error {
+ 		"app.site_name":   settings["app.site_name"],
+ 	}
+ 
++	// Kuraka look, applied before the app mounts.
++	for k, v := range publicKurakaTheme(settings) {
++		publicSettings[k] = v
++	}
++
+ 	// Get all OIDC providers
+ 	oidcProviders, err := app.oidc.GetAll()
+ 	if err != nil {
+diff --git a/cmd/kuraka_theme.go b/cmd/kuraka_theme.go
+new file mode 100644
+index 00000000..5b670c39
+--- /dev/null
++++ b/cmd/kuraka_theme.go
+@@ -0,0 +1,55 @@
++package main
++
++import (
++	"encoding/json"
++	"slices"
++
++	"github.com/abhinavxd/libredesk/internal/setting/models"
++)
++
++const (
++	kurakaStyleKey   = "app.kuraka_style"
++	kurakaPaletteKey = "app.kuraka_palette"
++	kurakaModeKey    = "app.kuraka_mode"
++)
++
++var (
++	kurakaStyles   = []string{"full", "coupled"}
++	kurakaPalettes = []string{"oxido", "lapis"}
++	kurakaModes    = []string{"system", "light", "dark"}
++)
++
++func validKurakaTheme(req models.General) bool {
++	for _, field := range []struct {
++		raw     json.RawMessage
++		allowed []string
++	}{
++		{req.KurakaStyle, kurakaStyles},
++		{req.KurakaPalette, kurakaPalettes},
++		{req.KurakaMode, kurakaModes},
++	} {
++		// Omitted settings are omitted from the SQL update as well.
++		if field.raw == nil {
++			continue
++		}
++		var value string
++		if json.Unmarshal(field.raw, &value) != nil || !slices.Contains(field.allowed, value) {
++			return false
++		}
++	}
++	return true
++}
++
++func publicKurakaTheme(settings map[string]any) map[string]any {
++	valueOrDefault := func(key string, allowed []string) string {
++		if value, ok := settings[key].(string); ok && slices.Contains(allowed, value) {
++			return value
++		}
++		return allowed[0]
++	}
++	return map[string]any{
++		kurakaStyleKey:   valueOrDefault(kurakaStyleKey, kurakaStyles),
++		kurakaPaletteKey: valueOrDefault(kurakaPaletteKey, kurakaPalettes),
++		kurakaModeKey:    valueOrDefault(kurakaModeKey, kurakaModes),
++	}
++}
+diff --git a/cmd/kuraka_theme_test.go b/cmd/kuraka_theme_test.go
+new file mode 100644
+index 00000000..cd08ab82
+--- /dev/null
++++ b/cmd/kuraka_theme_test.go
+@@ -0,0 +1,64 @@
++package main
++
++import (
++	"encoding/json"
++	"testing"
++
++	"github.com/abhinavxd/libredesk/internal/setting/models"
++)
++
++func TestValidKurakaTheme(t *testing.T) {
++	tests := []struct {
++		body string
++		ok   bool
++	}{
++		{`{}`, true},
++		{`{"app.kuraka_style":"full","app.kuraka_palette":"oxido","app.kuraka_mode":"light"}`, true},
++		{`{"app.kuraka_style":"coupled","app.kuraka_palette":"lapis","app.kuraka_mode":"system"}`, true},
++		{`{"app.kuraka_mode":"dark"}`, true},
++		{`{"app.kuraka_style":"wide"}`, false},
++		{`{"app.kuraka_palette":"green"}`, false},
++		{`{"app.kuraka_mode":"auto"}`, false},
++		{`{"app.kuraka_mode":""}`, false},
++		{`{"app.kuraka_mode":null}`, false},
++		{`{"app.kuraka_mode":false}`, false},
++	}
++	for _, tt := range tests {
++		t.Run(tt.body, func(t *testing.T) {
++			var req models.General
++			if err := json.Unmarshal([]byte(tt.body), &req); err != nil {
++				t.Fatal(err)
++			}
++			if got := validKurakaTheme(req); got != tt.ok {
++				t.Fatalf("validKurakaTheme() = %v, want %v", got, tt.ok)
++			}
++		})
++	}
++}
++
++func TestKurakaThemeOmission(t *testing.T) {
++	raw, err := json.Marshal(models.General{KurakaMode: json.RawMessage(`"dark"`)})
++	if err != nil {
++		t.Fatal(err)
++	}
++	var fields map[string]any
++	if err := json.Unmarshal(raw, &fields); err != nil {
++		t.Fatal(err)
++	}
++	if _, ok := fields[kurakaStyleKey]; ok {
++		t.Fatal("omitted style was persisted")
++	}
++	if _, ok := fields[kurakaPaletteKey]; ok {
++		t.Fatal("omitted palette was persisted")
++	}
++	if fields[kurakaModeKey] != "dark" {
++		t.Fatal("explicit mode was omitted")
++	}
++}
++
++func TestPublicKurakaTheme(t *testing.T) {
++	got := publicKurakaTheme(map[string]any{kurakaStyleKey: "coupled", kurakaPaletteKey: "green"})
++	if got[kurakaStyleKey] != "coupled" || got[kurakaPaletteKey] != "oxido" || got[kurakaModeKey] != "system" {
++		t.Fatalf("publicKurakaTheme() = %v", got)
++	}
++}
+diff --git a/cmd/settings.go b/cmd/settings.go
+index 3ec2963c..9883959a 100644
+--- a/cmd/settings.go
++++ b/cmd/settings.go
+@@ -71,6 +71,10 @@ func handleUpdateGeneralSettings(r *fastglue.Request) error {
+ 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("admin.general.autoAssignInterval.valid"), nil, envelope.InputError)
+ 	}
+ 
++	if !validKurakaTheme(req) {
++		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("admin.general.kurakaTheme.valid"), nil, envelope.InputError)
++	}
++
+ 	app.Lock()
+ 	oldLang := ko.String("app.lang")
+ 	oldRootURL := ko.String("app.root_url")
+diff --git a/frontend/apps/main/src/Root.vue b/frontend/apps/main/src/Root.vue
+index 87a291ed..86bbefd2 100644
+--- a/frontend/apps/main/src/Root.vue
++++ b/frontend/apps/main/src/Root.vue
+@@ -11,10 +11,10 @@
+ </template>
+ 
+ <script setup>
+-import { useColorMode } from '@vueuse/core'
++import { useKurakaColorMode } from '@main/utils/kuraka-theme'
+ import { RouterView } from 'vue-router'
+ import { Toaster } from '@shared-ui/components/ui/sonner'
+ import { TooltipProvider } from '@shared-ui/components/ui/tooltip'
+ 
+-const mode = useColorMode()
++const mode = useKurakaColorMode()
+ </script>
+diff --git a/frontend/apps/main/src/components/editor/CodeEditor.vue b/frontend/apps/main/src/components/editor/CodeEditor.vue
+index 75079679..b00c6b0c 100644
+--- a/frontend/apps/main/src/components/editor/CodeEditor.vue
++++ b/frontend/apps/main/src/components/editor/CodeEditor.vue
+@@ -9,7 +9,7 @@ import { Compartment } from '@codemirror/state'
+ import { html } from '@codemirror/lang-html'
+ import { javascript } from '@codemirror/lang-javascript'
+ import { oneDark } from '@codemirror/theme-one-dark'
+-import { useColorMode } from '@vueuse/core'
++import { useKurakaColorMode } from '@main/utils/kuraka-theme'
+ 
+ const props = defineProps({
+     modelValue: { type: String, default: '' },
+@@ -20,7 +20,7 @@ const props = defineProps({
+ 
+ const emit = defineEmits(['update:modelValue'])
+ const data = ref('')
+-const mode = useColorMode()
++const mode = useKurakaColorMode()
+ const theme = new Compartment()
+ let editorView = null
+ const codeEditor = useTemplateRef('codeEditor')
+diff --git a/frontend/apps/main/src/components/sidebar/SidebarNavUser.vue b/frontend/apps/main/src/components/sidebar/SidebarNavUser.vue
+index fb87835b..c47a3e35 100644
+--- a/frontend/apps/main/src/components/sidebar/SidebarNavUser.vue
++++ b/frontend/apps/main/src/components/sidebar/SidebarNavUser.vue
+@@ -222,7 +222,7 @@ import { useKeyboardShortcutsDialog } from '@main/composables/useKeyboardShortcu
+ import { useLogout } from '@main/composables/useLogout'
+ import { setShowAll, showAll } from '@main/utils/kuraka'
+ 
+-import { useColorMode } from '@vueuse/core'
++import { useKurakaColorMode } from '@main/utils/kuraka-theme'
+ import { ref } from 'vue'
+ import { useEmitter } from '@main/composables/useEmitter'
+ import { EMITTER_EVENTS } from '@main/constants/emitterEvents'
+@@ -237,7 +237,7 @@ const THEME_OPTIONS = [
+ ]
+ 
+ const isMobile = useIsMobile()
+-const { store: themePreference } = useColorMode()
++const { store: themePreference } = useKurakaColorMode()
+ const userStore = useUserStore()
+ const router = useRouter()
+ const { t } = useI18n()
+diff --git a/frontend/apps/main/src/features/command/providers/useAccountCommands.js b/frontend/apps/main/src/features/command/providers/useAccountCommands.js
+index 4c7f6155..2c6a8609 100644
+--- a/frontend/apps/main/src/features/command/providers/useAccountCommands.js
++++ b/frontend/apps/main/src/features/command/providers/useAccountCommands.js
+@@ -1,6 +1,6 @@
+ import { computed } from 'vue'
+ import { useI18n } from 'vue-i18n'
+-import { useColorMode } from '@vueuse/core'
++import { useKurakaColorMode } from '@main/utils/kuraka-theme'
+ import {
+   CircleCheck,
+   Clock,
+@@ -26,7 +26,7 @@ const THEME_COMMANDS = [
+ 
+ export function useAccountCommands() {
+   const { t } = useI18n()
+-  const { store: themePreference } = useColorMode()
++  const { store: themePreference } = useKurakaColorMode()
+   const userStore = useUserStore()
+   const shortcutsDialog = useKeyboardShortcutsDialog()
+   const logout = useLogout()
+diff --git a/frontend/apps/main/src/main.js b/frontend/apps/main/src/main.js
+index d3257b0a..6a33deb4 100644
+--- a/frontend/apps/main/src/main.js
++++ b/frontend/apps/main/src/main.js
+@@ -5,6 +5,7 @@ import { useAppSettingsStore } from './stores/appSettings'
+ import router from './router'
+ import mitt from 'mitt'
+ import api from './api'
++import { applyKurakaTheme, kurakaColorModeKey } from './utils/kuraka-theme'
+ import '@shared-ui/assets/styles/main.scss'
+ import '@shared-ui/utils/string.js'
+ import Root from './Root.vue'
+@@ -20,6 +21,9 @@ async function initApp () {
+   const config = (await api.getConfig()).data.data
+   const emitter = mitt()
+   const lang = config['app.lang'] || 'en-US'
++
++  // Kuraka design, palette and colour mode, before anything is drawn.
++  const colorMode = applyKurakaTheme(config)
+   const langMessages = await api.getLanguage(lang)
+ 
+   // Set favicon.
+@@ -38,6 +42,7 @@ async function initApp () {
+ 
+   const i18n = initI18n(i18nConfig)
+   const app = createApp(Root)
++  app.provide(kurakaColorModeKey, colorMode)
+   const pinia = createPinia()
+   app.use(pinia)
+ 
+diff --git a/frontend/apps/main/src/utils/kuraka-theme.js b/frontend/apps/main/src/utils/kuraka-theme.js
+new file mode 100644
+index 00000000..d2df76bf
+--- /dev/null
++++ b/frontend/apps/main/src/utils/kuraka-theme.js
+@@ -0,0 +1,27 @@
++import { computed, inject } from 'vue'
++import { useColorMode, useStorage } from '@vueuse/core'
++
++export const kurakaColorModeKey = Symbol('Kuraka color mode')
++
++const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback)
++
++export function applyKurakaTheme(config) {
++  const style = pick(config['app.kuraka_style'], ['full', 'coupled'], 'full')
++  const palette = pick(config['app.kuraka_palette'], ['oxido', 'lapis'], 'oxido')
++  const defaultMode = pick(config['app.kuraka_mode'], ['light', 'dark'], 'auto')
++  const root = document.documentElement
++  root.dataset.kurakaStyle = style
++  root.dataset.palette = palette
++
++  // Only a choice made by the agent belongs in storage. Keep the existing key.
++  const preference = useStorage('vueuse-color-scheme', '', undefined, { writeDefaults: false })
++  const storageRef = computed({
++    get: () => pick(preference.value, ['light', 'dark', 'auto'], defaultMode),
++    set: (value) => { preference.value = value }
++  })
++  return useColorMode({ storageRef, disableTransition: style !== 'full' })
++}
++
++export function useKurakaColorMode() {
++  return inject(kurakaColorModeKey)
++}
+diff --git a/frontend/apps/main/src/utils/kuraka-theme.test.js b/frontend/apps/main/src/utils/kuraka-theme.test.js
+new file mode 100644
+index 00000000..3b607866
+--- /dev/null
++++ b/frontend/apps/main/src/utils/kuraka-theme.test.js
+@@ -0,0 +1,57 @@
++// @vitest-environment jsdom
++import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
++import { effectScope, nextTick } from 'vue'
++import { applyKurakaTheme } from './kuraka-theme'
++
++const key = 'vueuse-color-scheme'
++let scope
++let media
++
++beforeEach(() => {
++  localStorage.clear()
++  media = new EventTarget()
++  media.matches = false
++  vi.stubGlobal('matchMedia', () => media)
++  scope = effectScope()
++})
++
++afterEach(() => {
++  scope.stop()
++  vi.unstubAllGlobals()
++})
++
++describe('applyKurakaTheme', () => {
++  test('applies the defaults without persisting a preference', () => {
++    const mode = scope.run(() => applyKurakaTheme({ 'app.kuraka_mode': 'dark' }))
++    expect(document.documentElement.dataset.kurakaStyle).toBe('full')
++    expect(document.documentElement.dataset.palette).toBe('oxido')
++    expect(document.documentElement.classList.contains('dark')).toBe(true)
++    expect(mode.value).toBe('dark')
++    expect(localStorage.getItem(key)).toBeNull()
++  })
++
++  test.each(['light', 'auto'])('preserves the stored agent choice %s', (choice) => {
++    localStorage.setItem(key, choice)
++    const mode = scope.run(() => applyKurakaTheme({
++      'app.kuraka_style': 'coupled',
++      'app.kuraka_palette': 'lapis',
++      'app.kuraka_mode': 'dark'
++    }))
++    expect(document.documentElement.dataset.kurakaStyle).toBe('coupled')
++    expect(document.documentElement.dataset.palette).toBe('lapis')
++    expect(document.documentElement.classList.contains('dark')).toBe(false)
++    expect(mode.store.value).toBe(choice)
++  })
++
++  test('follows system changes after the agent selects auto', async () => {
++    const mode = scope.run(() => applyKurakaTheme({ 'app.kuraka_mode': 'dark' }))
++    mode.store.value = 'auto'
++    await nextTick()
++    expect(localStorage.getItem(key)).toBe('auto')
++    expect(mode.value).toBe('light')
++    media.matches = true
++    media.dispatchEvent(Object.assign(new Event('change'), { matches: true }))
++    await nextTick()
++    expect(mode.value).toBe('dark')
++  })
++})
+diff --git a/i18n/en-US.json b/i18n/en-US.json
+index 21fabf6f..411212c1 100644
+--- a/i18n/en-US.json
++++ b/i18n/en-US.json
+@@ -277,6 +277,7 @@
+   "admin.general.autoAssignInstant.description": "Round robin teams give a conversation to an agent as soon as it reaches the team. Each team can change this.",
+   "admin.general.autoAssignInterval": "Check pending conversations every",
+   "admin.general.autoAssignInterval.description": "Round robin teams also look for conversations still without an agent, for example when nobody was available. Each team can change this.",
++  "admin.general.kurakaTheme.valid": "Choose a design, palette and mode from the allowed options",
+   "admin.general.autoAssignInterval.valid": "Choose a time between 10 seconds and 1 hour",
+   "admin.general.businessHours.placeholder": "Select business hours",
+   "admin.general.faviconURL": "Favicon URL",
+diff --git a/i18n/es-ES.json b/i18n/es-ES.json
+index 1872b27e..6871a925 100644
+--- a/i18n/es-ES.json
++++ b/i18n/es-ES.json
+@@ -116,6 +116,7 @@
+   "admin.general.autoAssignInstant.description": "Los equipos con Round robin pasan una conversación a un agente apenas llega al equipo. Cada equipo puede cambiarlo.",
+   "admin.general.autoAssignInterval": "Revisar pendientes cada",
+   "admin.general.autoAssignInterval.description": "Los equipos con Round robin también buscan conversaciones que siguen sin agente, por ejemplo cuando no había nadie disponible. Cada equipo puede cambiarlo.",
++  "admin.general.kurakaTheme.valid": "Elige un diseño, una paleta y un modo entre las opciones permitidas",
+   "admin.general.autoAssignInterval.valid": "Elige un tiempo entre 10 segundos y 1 hora",
+   "admin.general.keepAssigneeOnTeamChange": "Mantener al agente asignado al cambiar de equipo",
+   "admin.general.keepAssigneeOnTeamChange.bothTeams": "Cuando ambos equipos lo tienen activado",
+diff --git a/internal/kuraka/migrate.go b/internal/kuraka/migrate.go
+index 8ae799aa..a7a2f764 100644
+--- a/internal/kuraka/migrate.go
++++ b/internal/kuraka/migrate.go
+@@ -112,6 +112,11 @@ CREATE INDEX IF NOT EXISTS index_conversation_messages_on_delivery ON conversati
+ 	if err != nil {
+ 		return err
+ 	}
++	// Look of the helpdesk, chosen in Kuraka: full design or only Kuraka's colours, palette and default mode.
++	_, err = tx.Exec(`INSERT INTO settings (key, value) VALUES ('app.kuraka_style', '"full"'::jsonb), ('app.kuraka_palette', '"oxido"'::jsonb), ('app.kuraka_mode', '"system"'::jsonb) ON CONFLICT (key) DO NOTHING`)
++	if err != nil {
++		return err
++	}
+ 	// Social inboxes: one conversation per Rizamo thread of an inbox, with what
+ 	// the thread shows (post, review, its contact) for the conversation view.
+ 	_, err = tx.Exec(`CREATE TABLE IF NOT EXISTS kuraka_social_threads (
+diff --git a/internal/setting/models/models.go b/internal/setting/models/models.go
+index 1d89489e..55fe23e5 100644
+--- a/internal/setting/models/models.go
++++ b/internal/setting/models/models.go
+@@ -1,5 +1,7 @@
+ package models
+ 
++import "encoding/json"
++
+ type General struct {
+ 	SiteName                    string   `json:"app.site_name"`
+ 	Lang                        string   `json:"app.lang"`
+@@ -16,6 +18,10 @@ type General struct {
+ 	KeepAssigneeOnTeamChange    string   `json:"app.keep_assignee_on_team_change"`
+ 	AutoAssignInstant           bool     `json:"app.auto_assign_instant"`
+ 	AutoAssignInterval          int      `json:"app.auto_assign_interval"`
++
++	KurakaStyle                 json.RawMessage `json:"app.kuraka_style,omitempty"`
++	KurakaPalette               json.RawMessage `json:"app.kuraka_palette,omitempty"`
++	KurakaMode                  json.RawMessage `json:"app.kuraka_mode,omitempty"`
+ }
+ 
+ type EmailNotification struct {
+diff --git a/schema.sql b/schema.sql
+index 976009ad..0920fe1b 100644
+--- a/schema.sql
++++ b/schema.sql
+@@ -1150,6 +1150,9 @@ VALUES
+ 	('app.keep_assignee_on_team_change', '"off"'::jsonb),
+ 	('app.auto_assign_instant', 'true'::jsonb),
+ 	('app.auto_assign_interval', '300'::jsonb),
++	('app.kuraka_style', '"full"'::jsonb),
++	('app.kuraka_palette', '"oxido"'::jsonb),
++	('app.kuraka_mode', '"system"'::jsonb),
+ 	('ai_agent.faq_learning_enabled', 'false'::jsonb),
+     ('notification.email.username', '"admin@yourcompany.com"'::jsonb),
+     ('notification.email.host', '""'::jsonb),
