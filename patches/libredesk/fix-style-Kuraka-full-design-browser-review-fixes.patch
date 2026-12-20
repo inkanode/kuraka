@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CroaBeast <66433837+CroaBeast@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:42:50 -0500
+Subject: [PATCH] fix(style): Kuraka full design browser review fixes
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, the admin sub-menu (Macros, Automations) shows in the monospace font, sidebar group labels are all caps, the status filter of the list is cut to one letter at 1440 px, the details panel tabs are smaller than the reply tabs and the reset and set password screens keep Libredesk's card while sign-in has none.
+Kuraka-Missing-Es: Con el diseño completo activado, el submenú de administración (Macros, Automatizaciones) sale en la fuente monoespaciada, las etiquetas de grupo de la barra lateral van en mayúsculas, el filtro de estado de la lista se corta a una letra a 1440 px, las pestañas del panel de detalles son más pequeñas que las de respuesta y las pantallas de restablecer y definir contraseña conservan la tarjeta de Libredesk mientras el inicio de sesión no la tiene.
+Kuraka-Adds-En: The admin sub-menu in the interface font, group labels in sentence case, a status filter that never shrinks (the sort label truncates instead, in both designs), 14 px details panel tabs and reset and set password screens laid out like sign-in.
+Kuraka-Adds-Es: El submenú de administración en la fuente de la interfaz, etiquetas de grupo en mayúscula inicial, un filtro de estado que no se encoge (se trunca la etiqueta de orden, en ambos diseños), pestañas de 14 px en el panel de detalles y pantallas de restablecer y definir contraseña compuestas como el inicio de sesión.
+---
+ .../features/conversation/list/ConversationList.vue    |  2 +-
+ .../apps/main/src/views/auth/ResetPasswordView.vue     | 10 +++++-----
+ frontend/apps/main/src/views/auth/SetPasswordView.vue  | 10 +++++-----
+ frontend/shared-ui/assets/styles/kuraka-full-nav.scss  |  6 ++++--
+ frontend/shared-ui/assets/styles/kuraka-full-ui.scss   |  1 +
+ 5 files changed, 16 insertions(+), 13 deletions(-)
+
+diff --git a/frontend/apps/main/src/features/conversation/list/ConversationList.vue b/frontend/apps/main/src/features/conversation/list/ConversationList.vue
+index b03678ca..5ad58216 100644
+--- a/frontend/apps/main/src/features/conversation/list/ConversationList.vue
++++ b/frontend/apps/main/src/features/conversation/list/ConversationList.vue
+@@ -14,7 +14,7 @@
+       <!-- Status dropdown-menu, hidden when a view is selected as views are pre-filtered -->
+       <DropdownMenu v-if="!route.params.viewID && !conversationStore.isGrouped">
+         <DropdownMenuTrigger asChild>
+-          <Button type="button" variant="ghost" size="sm" :class="FILTER_TRIGGER_CLASS">
++          <Button type="button" variant="ghost" size="sm" :class="[FILTER_TRIGGER_CLASS, 'shrink-0']">
+             <div class="min-w-0 truncate">
+               <span class="mr-1 tabular-nums"><KurakaCount :value="conversationStore.conversations.total" /></span>
+               <StatusIcon :icon="conversationStore.getStatusIcon(conversationStore.getListStatus)" />
+diff --git a/frontend/apps/main/src/views/auth/ResetPasswordView.vue b/frontend/apps/main/src/views/auth/ResetPasswordView.vue
+index adc70b24..452cae07 100644
+--- a/frontend/apps/main/src/views/auth/ResetPasswordView.vue
++++ b/frontend/apps/main/src/views/auth/ResetPasswordView.vue
+@@ -1,15 +1,15 @@
+ <template>
+   <AuthLayout>
+-    <Card class="bg-card box" id="reset-password-container">
+-      <CardContent class="p-6 space-y-5">
+-        <div class="space-y-1 text-center">
++    <Card class="kuraka-auth-card bg-card box" id="reset-password-container">
++      <CardContent class="kuraka-auth-content p-6 space-y-5">
++        <div class="kuraka-auth-head space-y-1 text-center">
+           <CardTitle class="ui-display-heading">{{
+             t('auth.resetPassword')
+           }}</CardTitle>
+-          <p class="text-sm text-muted-foreground">{{ t('auth.enterEmailForReset') }}</p>
++          <p class="kuraka-auth-sub text-sm text-muted-foreground">{{ t('auth.enterEmailForReset') }}</p>
+         </div>
+ 
+-        <form @submit.prevent="requestResetAction" novalidate class="space-y-3">
++        <form @submit.prevent="requestResetAction" novalidate class="kuraka-auth-form space-y-3">
+           <div class="space-y-2">
+             <Label for="email" class="text-muted-foreground">{{
+               t('globals.terms.email')
+diff --git a/frontend/apps/main/src/views/auth/SetPasswordView.vue b/frontend/apps/main/src/views/auth/SetPasswordView.vue
+index 9e4e4f6f..d559bf59 100644
+--- a/frontend/apps/main/src/views/auth/SetPasswordView.vue
++++ b/frontend/apps/main/src/views/auth/SetPasswordView.vue
+@@ -1,15 +1,15 @@
+ <template>
+   <AuthLayout>
+-    <Card class="bg-card box" id="set-password-container">
+-      <CardContent class="p-6 space-y-5">
+-        <div class="space-y-1 text-center">
++    <Card class="kuraka-auth-card bg-card box" id="set-password-container">
++      <CardContent class="kuraka-auth-content p-6 space-y-5">
++        <div class="kuraka-auth-head space-y-1 text-center">
+           <CardTitle class="ui-display-heading">{{
+             t('auth.setNewPassword')
+           }}</CardTitle>
+-          <p class="text-sm text-muted-foreground">{{ t('auth.enterNewPasswordTwice') }}</p>
++          <p class="kuraka-auth-sub text-sm text-muted-foreground">{{ t('auth.enterNewPasswordTwice') }}</p>
+         </div>
+ 
+-        <form @submit.prevent="setPasswordAction" class="space-y-3">
++        <form @submit.prevent="setPasswordAction" class="kuraka-auth-form space-y-3">
+           <div class="space-y-2">
+             <Label for="password" class="text-muted-foreground">
+               {{
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-nav.scss b/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
+index bd1c81c0..70d6ffd3 100644
+--- a/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
++++ b/frontend/shared-ui/assets/styles/kuraka-full-nav.scss
+@@ -158,7 +158,8 @@ $f: ':root[data-kuraka-style="full"]';
+   font-family: var(--font-mono);
+ }
+ 
+-#{$f} [data-sidebar='menu-badge'],
++// SidebarMenuSub also carries data-sidebar="menu-badge": only real badges, not that list.
++#{$f} [data-sidebar='menu-badge']:not(ul),
+ #{$f} [data-sidebar='menu-button'] .tabular-nums.font-medium {
+   border: 0;
+   background: transparent;
+@@ -176,6 +177,8 @@ $f: ':root[data-kuraka-style="full"]';
+   color: var(--color-muted);
+   font-size: .75rem;
+   font-weight: 500;
++  letter-spacing: normal;
++  text-transform: none;
+ }
+ 
+ // The side bar and its panels move with the same easing and time.
+@@ -231,7 +234,6 @@ $f: ':root[data-kuraka-style="full"]';
+ #{$f} .kuraka-group-head .tabular-nums {
+   font-family: var(--font-mono);
+ }
+-
+ // ---------- The list: selection that slides, rows that enter in turn, groups that fold ----------
+ #{$f} .kuraka-list-scroll {
+   position: relative;
+diff --git a/frontend/shared-ui/assets/styles/kuraka-full-ui.scss b/frontend/shared-ui/assets/styles/kuraka-full-ui.scss
+index c2175dd5..4c472f1a 100644
+--- a/frontend/shared-ui/assets/styles/kuraka-full-ui.scss
++++ b/frontend/shared-ui/assets/styles/kuraka-full-ui.scss
+@@ -121,6 +121,7 @@ $f: ':root[data-kuraka-style="full"]';
+   border-radius: 0;
+   background: transparent;
+   color: var(--color-muted);
++  font-size: .875rem;
+   font-weight: 500;
+   box-shadow: none;
+   transition:
