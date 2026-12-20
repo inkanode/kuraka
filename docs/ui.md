@@ -6,7 +6,7 @@ The panel is plain HTML, CSS and JavaScript modules embedded in the Go binary (`
 
 - **No external requests.** No CDNs, no external fonts, no analytics. Fonts are self-hosted. The CSP is `default-src 'self'`, with no inline scripts, styles, `style=` or `on*=` attributes; scripts set styles only through classes or `element.style.setProperty` with values computed at runtime.
 - **No `innerHTML` with data.** Every DOM node is built with the `h()` helper (`textContent`, attributes set one by one). Values from the API are never parsed as HTML.
-- **Bilingual.** Every visible string goes through `t('key')`. Spanish and English are complete; the language comes from `localStorage`, then the browser, then Spanish.
+- **Multilingual.** Every visible string goes through `t('key')`. Spanish and English live in `assets/i18n/*.js`; Portuguese, French, German and Italian live in `assets/i18n/locales/<lang>/<bundle>.js` (`export default { key: text }`), load only when chosen and fall back to English per key. The language comes from `localStorage`, then the browser, then Spanish, and is chosen from a menu that names each language in itself.
 - **Works without JS errors on 375px to 1440px.** At 768px and below, the sidebar becomes a side menu opened from a top bar (menu button, search button), with a scrim; it is `inert` while closed.
 - **Accessible.** Visible focus ring, labels on every input, `aria-label` on icon buttons, 4.5:1 contrast, keyboard-operable dialogs (focus trap, Esc closes), `prefers-reduced-motion` respected.
 
@@ -69,11 +69,11 @@ The colour tokens are registered with `@property`, so changing the theme fades t
 | `#/users` | superadmin | table + create/edit (role, tenant, disable, reset password) |
 | `#/audit` | all | table: time, user, action, target, result badge, IP; "load more" |
 | `#/account` | all | change password; enable/disable two-step verification with QR code |
-| `#/docs` | all | bilingual documentation, table of contents, section links via `?s=<id>` |
+| `#/docs` | all | documentation in the panel language, table of contents, section links via `?s=<id>` |
 
 Layout:
 
-- **Sidebar** (light, grouped): the brand sign and the brand name (from the tenant's branding; the default sign is `assets/brand/mark.svg`, drawn inline so it follows the theme), a **Search** button that opens the command palette, and the navigation under section headings: **Mail** (Domains, Mail queue, Monitoring), **Support** (Integrations), **Administration** (Tenants, Users, Appearance at `#/branding`, Security, System, Audit); then Documentation and My account. The role conditions are the routes': Monitoring, Tenants, Users, Appearance, Security and System are superadmin only. At the bottom: the theme selector, the language switch, the user with a log-out icon button, and the footer seal.
+- **Sidebar** (light, grouped): the brand sign and the brand name (from the tenant's branding; the default sign is `assets/brand/mark.svg`, drawn inline so it follows the theme), a **Search** button that opens the command palette, and the navigation under section headings: **Mail** (Domains, Mail queue, Monitoring), **Support** (Integrations), **Administration** (Tenants, Users, Appearance at `#/branding`, Security, System, Audit); then Documentation and My account. The role conditions are the routes': Monitoring, Tenants, Users, Appearance, Security and System are superadmin only. At the bottom: the theme selector, the language menu, the user with a log-out icon button, and the footer seal.
 - **Command palette** (`Ctrl+K` or `Cmd+K`, also the Search button): every page the role may open, plus theme, language and log-out actions; type to filter (accents ignored), arrows, Home and End to move, Enter to run, Esc to close; combobox with `aria-activedescendant`.
 - **Content**: a breadcrumb "Section / Page" (a sub-page adds its own title) above the page title, the primary action on the right of the title. The title takes focus after navigation.
 - **Footer seal**: an `<img>` of `assets/brand/powered-by-light.svg` or `powered-by-dark.svg` (copies of the InkaNode brand files, unchanged) chosen by the active theme, 146px wide (never under 138px). The branding endpoint can set `seal`: `hidden` shows nothing; `custom` uses `seal_light` and `seal_dark` (same-origin images) and, if given, `seal_url` as an `https` link with `rel="noopener noreferrer"`. The sign-in page shows the same seal under the form.
