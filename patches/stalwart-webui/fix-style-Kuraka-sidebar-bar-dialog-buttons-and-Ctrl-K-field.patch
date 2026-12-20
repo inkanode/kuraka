@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CroaBeast <66433837+CroaBeast@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:42:51 -0500
+Subject: [PATCH] fix(style): Kuraka sidebar bar, dialog buttons and Ctrl K
+ field
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Kuraka-Severity: normal
+Kuraka-Missing-En: With the full design on, the sidebar selection bar runs along the sidebar's outer edge, the cancel button of confirmation dialogs stays a pill next to an 8 px action, and the Ctrl K field shows a focus ring the palette clips.
+Kuraka-Missing-Es: Con el diseño completo activado, la barra de selección de la barra lateral va por el borde exterior, el botón de cancelar de los diálogos de confirmación sigue en forma de píldora junto a una acción de 8 px y el campo de Ctrl K muestra un anillo de foco que la paleta recorta.
+Kuraka-Adds-En: The selection bar on the active item's left edge, 8 px in from its top and bottom; dialog buttons with the Kuraka button shape; a Ctrl K field without a clipped ring.
+Kuraka-Adds-Es: La barra de selección en el borde izquierdo del elemento activo, 8 px hacia dentro arriba y abajo; botones de diálogo con la forma de botón de Kuraka; un campo de Ctrl K sin anillo recortado.
+---
+ src/components/common/SlidingIndicator.tsx | 6 ++++--
+ src/components/ui/alert-dialog.tsx         | 8 ++++++--
+ src/styles/kuraka-layout.css               | 2 +-
+ src/styles/kuraka-overlays.css             | 5 +++++
+ 4 files changed, 16 insertions(+), 5 deletions(-)
+
+diff --git a/src/components/common/SlidingIndicator.tsx b/src/components/common/SlidingIndicator.tsx
+index 8be6bba..02a3c18 100644
+--- a/src/components/common/SlidingIndicator.tsx
++++ b/src/components/common/SlidingIndicator.tsx
+@@ -39,8 +39,10 @@ export function SlidingIndicator({ axis, selector, watch }: SlidingIndicatorProp
+         el.style.setProperty('--x', `${a.left - h.left + host.scrollLeft}px`);
+         el.style.setProperty('--w', String(a.width));
+       } else {
+-        el.style.setProperty('--y', `${a.top - h.top + host.scrollTop}px`);
+-        el.style.setProperty('--h', String(a.height));
++        // On the active item's left edge, 8 px in from its top and bottom.
++        el.style.setProperty('--x', `${a.left - h.left}px`);
++        el.style.setProperty('--y', `${a.top - h.top + host.scrollTop + 8}px`);
++        el.style.setProperty('--h', String(Math.max(1, a.height - 16)));
+       }
+       if (follow) el.dataset.follow = '';
+       else delete el.dataset.follow;
+diff --git a/src/components/ui/alert-dialog.tsx b/src/components/ui/alert-dialog.tsx
+index 564c2d1..bd40d11 100644
+--- a/src/components/ui/alert-dialog.tsx
++++ b/src/components/ui/alert-dialog.tsx
+@@ -96,7 +96,7 @@ function AlertDialogDescription({
+ }
+ 
+ function AlertDialogAction({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
+-  return <AlertDialogPrimitive.Action className={cn(buttonVariants(), className)} {...props} />;
++  return <AlertDialogPrimitive.Action data-slot="button" className={cn(buttonVariants(), className)} {...props} />;
+ }
+ 
+ function AlertDialogCancel({
+@@ -105,7 +105,11 @@ function AlertDialogCancel({
+   ...props
+ }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> & { variant?: 'outline' | 'ghost' }) {
+   return (
+-    <AlertDialogPrimitive.Cancel className={cn(buttonVariants({ variant }), 'mt-2 sm:mt-0', className)} {...props} />
++    <AlertDialogPrimitive.Cancel
++      data-slot="button"
++      className={cn(buttonVariants({ variant }), 'mt-2 sm:mt-0', className)}
++      {...props}
++    />
+   );
+ }
+ 
+diff --git a/src/styles/kuraka-layout.css b/src/styles/kuraka-layout.css
+index 6b9ec2f..0375190 100644
+--- a/src/styles/kuraka-layout.css
++++ b/src/styles/kuraka-layout.css
+@@ -23,7 +23,7 @@
+     width: 3px;
+     height: 1px;
+     transform-origin: top left;
+-    transform: translateY(var(--y, 0px)) scaleY(var(--h, 0));
++    transform: translate(var(--x, 0px), var(--y, 0px)) scaleY(var(--h, 0));
+   }
+ 
+   .k-ind-x {
+diff --git a/src/styles/kuraka-overlays.css b/src/styles/kuraka-overlays.css
+index f4161f8..0dc87f7 100644
+--- a/src/styles/kuraka-overlays.css
++++ b/src/styles/kuraka-overlays.css
+@@ -168,3 +168,8 @@
+     opacity: 0;
+   }
+ }
++
++/* The Ctrl K field sits flush with the palette's edges: no focus ring there for the frame to clip. */
++:root[data-kuraka-style='full'] [data-slot='command-input']:focus-visible {
++  outline: none;
++}

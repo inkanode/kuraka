@@ -17,3 +17,4 @@ feat-style-Kuraka-form-motion.patch
 feat-style-Kuraka-overlays-tooltips-and-toasts.patch
 feat-style-Kuraka-Ctrl-K-stagger-and-section-switcher-pill.patch
 feat-style-Kuraka-hover-and-press-feedback.patch
+fix-style-Kuraka-sidebar-bar-dialog-buttons-and-Ctrl-K-field.patch
