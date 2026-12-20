@@ -1,7 +1,7 @@
 import '../i18n/admin.js';
 import { h, mount } from '../core/h.js';
 import { api } from '../core/api.js';
-import { t, getLang, setLang } from '../core/i18n.js';
+import { t, getLang, setLang, LANGS, langName } from '../core/i18n.js';
 import { getMe, loadMe, setMe } from '../core/session.js';
 import { button, field, textInput, card, pageHeader, badge, modal, copyButton, formError, toast, submitForm } from '../core/ui.js';
 
@@ -135,9 +135,9 @@ export async function accountView({ me = getMe() } = {}) {
   }
   renderTOTP();
   const languages = h('fieldset', { class: 'stack gap-1' }, h('legend', {}, t('account.language')),
-    ['es', 'en'].map(lang => h('label', { class: 'checkbox row gap-1' },
+    LANGS.map(lang => h('label', { class: 'checkbox row gap-1' },
       h('input', { type: 'radio', name: 'account-language', value: lang, checked: getLang() === lang, onchange: () => setLang(lang) }),
-      h('span', { lang }, t(`lang.${lang}`)))));
+      h('span', { lang }, langName(lang)))));
   return h('div', { class: 'stack gap-3' }, pageHeader(t('nav.account')),
     card(h('dl', { class: 'stack gap-1' }, h('dt', {}, t('admin.name')), h('dd', {}, me?.name),
       h('dt', {}, t('admin.email')), h('dd', { class: 'mono' }, me?.email),

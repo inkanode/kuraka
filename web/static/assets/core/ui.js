@@ -1,5 +1,5 @@
 import { h } from './h.js';
-import { t } from './i18n.js';
+import { t, LANGS, getLang, setLang, langName } from './i18n.js';
 import { icon as svgIcon } from './icons.js';
 import { errorMessage } from './api.js';
 import { placeFloating, norm, watchSelects } from './listbox.js';
@@ -32,6 +32,13 @@ export function textInput(attrs = {}) { return h('input', { type: 'text', ...att
 export function select({ options, value, ...attrs }) {
   const el = h('select', attrs, options.map(option => h('option', { value: option.value }, option.label)));
   if (value != null) el.value = value;
+  return el;
+}
+// The language menu: every language under its own name.
+export function languageSelect() {
+  const el = select({ class: 'language-select', 'aria-label': t('lang.label'), value: getLang(), onchange: () => setLang(el.value),
+    options: LANGS.map(locale => ({ value: locale, label: langName(locale) })) });
+  for (const option of el.options) option.lang = option.value;
   return el;
 }
 export function checkbox({ label, checked = false, onChange }) {

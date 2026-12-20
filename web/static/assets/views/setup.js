@@ -1,10 +1,10 @@
 import { h } from '../core/h.js';
-import { t, getLang, setLang } from '../core/i18n.js';
+import { t } from '../core/i18n.js';
 import { api } from '../core/api.js';
 import { navigate } from '../core/router.js';
 import { brandLockup, sealSlot } from '../core/branding.js';
 import { themeMenu } from '../core/theme-menu.js';
-import { button, field, textInput, toast, submitForm } from '../core/ui.js';
+import { button, field, textInput, toast, submitForm, languageSelect } from '../core/ui.js';
 
 export async function setupView() {
   const token = textInput({ name: 'token', required: true, autocomplete: 'off', spellcheck: 'false', class: 'mono' });
@@ -26,10 +26,7 @@ export async function setupView() {
     confirm.setCustomValidity(t('setup.mismatch')); confirm.reportValidity(); return false;
   } });
   return h('main', { class: 'auth-page' },
-    h('div', { class: 'auth-top' }, h('div', { class: 'language-switch' }, ['es', 'en'].map(lang => {
-      const el = button({ label: t(`lang.short.${lang}`), ariaLabel: t(`lang.${lang}`), onClick: () => setLang(lang) });
-      el.setAttribute('aria-pressed', String(getLang() === lang)); el.setAttribute('lang', lang); return el;
-    })), themeMenu({ up: false })),
+    h('div', { class: 'auth-top' }, languageSelect(), themeMenu({ up: false })),
     h('div', { class: 'auth-body' }, h('section', { class: 'auth-card' }, brandLockup({ size: 40 }),
       h('h1', {}, t('setup.title')), h('p', { class: 'muted intro' }, t('setup.intro')), form, h('a', { href: '#/login' }, t('setup.login')))),
     h('div', { class: 'auth-foot' }, sealSlot()));

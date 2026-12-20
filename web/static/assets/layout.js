@@ -1,9 +1,9 @@
 import { h } from './core/h.js';
-import { t, getLang, setLang } from './core/i18n.js';
+import { t, getLang, setLang, LANGS, langName } from './core/i18n.js';
 import { icon } from './core/icons.js';
 import { api, errorMessage } from './core/api.js';
 import { clearMe } from './core/session.js';
-import { button, toast, tooltip } from './core/ui.js';
+import { button, toast, tooltip, languageSelect } from './core/ui.js';
 import { navigate, currentPath } from './core/router.js';
 import { brandLockup, loadBranding, sealSlot } from './core/branding.js';
 import { themeMenu } from './core/theme-menu.js';
@@ -103,12 +103,7 @@ export function renderLayout(me, content) {
     h('nav', { class: 'nav', 'aria-label': t('nav.main') },
       h('div', { class: 'nav-scroll' }, groups.filter(group => group.id !== 'end').map(navGroup)), groups.filter(group => group.id === 'end').map(navGroup)),
     h('div', { class: 'sidebar-foot' },
-      h('div', { class: 'foot-row' }, themeMenu(), h('div', { class: 'language-switch' }, ['es', 'en'].map(lang => {
-        const el = button({ label: t(`lang.short.${lang}`), ariaLabel: t(`lang.${lang}`), onClick: () => setLang(lang) });
-        el.setAttribute('aria-pressed', String(getLang() === lang));
-        el.setAttribute('lang', lang);
-        return el;
-      }))),
+      h('div', { class: 'foot-row' }, themeMenu(), languageSelect()),
       h('div', { class: 'user' }, icon('user'), h('div', { class: 'user-text' }, h('strong', {}, me?.name), h('span', { class: 'mono muted' }, me?.email)), logout),
       sealSlot()));
   const root = h('div', { class: 'app-layout', onkeydown: event => {
@@ -125,7 +120,7 @@ export function renderLayout(me, content) {
     const actions = [
       ...PALETTES.filter(value => value !== 'custom' || hasCustom()).map(value => ({ group: t('palette.actions'), label: `${t('theme.palette')}: ${t(`theme.${value}`)}`, icon: 'palette', run: () => setPalette(value) })),
       ...MODES.map(value => ({ group: t('palette.actions'), label: `${t('theme.mode')}: ${t(`theme.${value}`)}`, icon: value === 'dark' ? 'moon' : value === 'light' ? 'sun' : 'monitor', run: () => setMode(value) })),
-      { group: t('palette.actions'), label: t(getLang() === 'es' ? 'lang.en' : 'lang.es'), icon: 'languages', run: () => setLang(getLang() === 'es' ? 'en' : 'es') },
+      ...LANGS.filter(value => value !== getLang()).map(value => ({ group: t('palette.actions'), label: `${t('lang.label')}: ${langName(value)}`, icon: 'languages', run: () => setLang(value) })),
       { group: t('palette.actions'), label: t('nav.logout'), icon: 'log-out', run: () => logOut(logout) },
     ];
     return [...pages, ...actions];

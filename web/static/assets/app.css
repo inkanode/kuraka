@@ -401,9 +401,9 @@ body.busy::before { opacity: 1; animation: loading-bar 1s ease-in-out infinite; 
 .theme-btn.is-swap span { animation: theme-lb var(--duration-slow) var(--ease-out); }
 @keyframes theme-ic { from { transform: rotate(-90deg) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes theme-lb { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
-.language-switch { display: flex; gap: var(--space-2); }
-.language-switch .btn { min-height: 40px; padding: 0 var(--space-2); min-width: 36px; }
-.language-switch { gap: 4px; }
+.language-select .lb-btn { min-height: 40px; font-size: var(--text-sm); }
+.foot-row .language-select { flex: none; }
+.auth-top .language-select { min-width: 140px; }
 .kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 var(--space-2); border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-sm); color: var(--color-muted); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1; }
 
 /* ---------- Shell: grouped sidebar, breadcrumb, content ---------- */

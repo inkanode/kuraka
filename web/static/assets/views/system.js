@@ -59,9 +59,9 @@ export async function systemView() {
         h('ul', { class: 'patch-list stack gap-1' }, series.map(patch => h('li', { class: 'row gap-1' },
           patch.skipped ? badge(t(`system.patches.${patch.severity}`), patch.severity === 'urgent' ? 'danger' : 'warn') : badge(t('system.patches.active'), 'ok'),
           // Titles are English commit subjects, so Spanish shows only what the patch adds.
-          h('span', { class: 'stack grow' }, getLang() === 'en' ? patch.title : patch.adds_es,
-            getLang() === 'en' ? h('span', { class: 'muted' }, patch.adds_en) : null,
-            patch.skipped ? h('span', { class: 'help' }, getLang() === 'en' ? patch.missing_en : patch.missing_es) : null))))));
+          h('span', { class: 'stack grow' }, getLang() === 'es' ? patch.adds_es : patch.title,
+            getLang() === 'es' ? null : h('span', { class: 'muted' }, patch.adds_en),
+            patch.skipped ? h('span', { class: 'help' }, getLang() === 'es' ? patch.missing_es : patch.missing_en) : null))))));
   }
 
   const section = (title, ...body) => h('section', { class: 'stack gap-2' }, h('h2', {}, title), body);
